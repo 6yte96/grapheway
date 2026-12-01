@@ -13,6 +13,7 @@
  */
 
 import { trimTrailingSlashes, type GraphewayConfig, type GraphEdge, type GraphNode, type KnowledgeGraph } from "../core/index.js";
+import type { CrawlFailure } from "./crawler.ts";
 import type { PageKnowledge } from "./html.ts";
 
 export interface ProbeStats {
@@ -22,6 +23,11 @@ export interface ProbeStats {
   endpoints?: number;
   skippedByRobots: number;
   failed: number;
+  /** First fetch failures with their reasons (present on a real crawl). */
+  failures?: CrawlFailure[];
+  /** True when a timeout/deadline stopped the crawl early. */
+  aborted?: boolean;
+  abortReason?: string;
 }
 
 export interface ProbeResult {
@@ -83,7 +89,13 @@ export function buildFromCrawl(
   pages: PageKnowledge[],
   openApi?: unknown,
   openApiUrl?: string,
-  crawlStats?: { skippedByRobots?: number; failed?: number },
+  crawlStats?: {
+    skippedByRobots?: number;
+    failed?: number;
+    failures?: CrawlFailure[];
+    aborted?: boolean;
+    abortReason?: string;
+  },
 ): ProbeResult {
   const root = trimTrailingSlashes(origin);
   const siteName = pages[0]?.title
@@ -256,11 +268,17 @@ export function buildFromCrawl(
     graph: {
       nodes,
       edges,
-      meta: {
-        sourceUrl: root,
-        capturedAt: new Date().toISOString(),
-        snapshot: true,
-      },
+      // A graph with zero pages is a failure, not a snapshot (ADR-001 §6):
+      // only a real capture carries provenance.
+      ...(pages.length > 0
+        ? {
+            meta: {
+              sourceUrl: root,
+              capturedAt: new Date().toISOString(),
+              snapshot: true,
+            },
+          }
+        : {}),
     },
     pages,
     openApiUrl,
@@ -271,6 +289,9 @@ export function buildFromCrawl(
       endpoints: endpoints > 0 ? endpoints : undefined,
       skippedByRobots: crawlStats?.skippedByRobots ?? 0,
       failed: crawlStats?.failed ?? 0,
+      failures: crawlStats?.failures,
+      aborted: crawlStats?.aborted,
+      abortReason: crawlStats?.abortReason,
     },
   };
 }
@@ -286,6 +307,10 @@ export function summarizeProbe(result: ProbeResult): string {
   ];
   if (stats.endpoints) lines.push(`  api:      ${stats.endpoints} endpoints${openApiUrl ? ` (${openApiUrl})` : ""}`);
   if (stats.skippedByRobots) lines.push(`  robots:   skipped ${stats.skippedByRobots} urls`);
-  if (stats.failed) lines.push(`  failed:   ${stats.failed} urls`);
+  if (stats.failed) {
+    const first = stats.failures?.[0];
+    lines.push(`  failed:   ${stats.failed} urls${first ? ` (first: ${first.url} — ${first.reason})` : ""}`);
+  }
+  if (stats.aborted) lines.push(`  aborted:  ${stats.abortReason ?? "crawl deadline reached"}`);
   return lines.join("\n");
 }

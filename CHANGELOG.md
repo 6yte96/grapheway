@@ -5,6 +5,36 @@ All notable changes to Grapheway will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Probe and audit honesty (Day-1 batch: BUG-01, BUG-02, BUG-03, BUG-04, BUG-06).
+
+### Fixed
+- `probe` exits `1` and writes no export when no page could be fetched. A dead
+  host, a 404 root, a closed socket and a robots block are reported by URL and
+  reason. `probeSite` throws `ProbeZeroPagesError`; pass `allowEmpty: true` for
+  the previous result shape.
+- Crawler fetches have a per-request timeout (default 10 s) and a whole-crawl
+  deadline (default 60 s). Robots and OpenAPI probes use the same bounds. A
+  timeout is a named failure, not a hang, and `probe` reports the failed count
+  with the first failed URL.
+- The crawler follows redirects manually and refuses to leave the crawled
+  origin. A cross-origin hop is a named failure and its target is never fetched
+  or indexed. Same-origin redirects still work.
+- `probe --port` binds the requested port and the banner prints the listening
+  port instead of the flag.
+- `scripts/conformance.mjs` bounds every request (10 s) and the whole run
+  (30 s), runs the checks concurrently, and exits non-zero on a silent host
+  instead of hanging.
+- `grapheway audit` no longer grades a graph with no content as ready: the graph
+  check requires two linked page nodes or a manifest section with an item, and a
+  contentless surface is capped at 69 (grade C). The AI policy is split into "declared"
+  and "retrieval allowed", so blocking every retrieval crawler fails the
+  readiness check while a training block is reported as information.
+- A probe graph with zero pages no longer claims snapshot provenance.
+
+Sites that read `A` on an empty graph will drop. That is the fix.
+
 ## [0.3.0] - 2026-11-27
 
 Production controls, persistence, a protocol spec and a conformance suite.

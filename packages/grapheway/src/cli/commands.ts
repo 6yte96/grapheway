@@ -13,6 +13,7 @@ import {
   trimTrailingSlashes,
 } from "../core/index.js";
 import { compatHandler, generateAll } from "../compat/index.js";
+import { analyzeRobotsPolicy } from "../compat/robots.js";
 import { stripHtmlTags } from "../web/html.js";
 import { createGrapheway, toNodeHandler } from "../web/index.js";
 import { exportProbed, probeSite, serveProbed, summarizeProbe } from "../probe/index.js";
@@ -41,6 +42,80 @@ interface LiveCheck {
   ok: boolean;
   detail?: string;
   weight: number;
+}
+
+/**
+ * A surface with no graph content cannot be graded A or B. The readiness
+ * claim is exactly what the missing graph falsifies, so the score is capped
+ * at the C ceiling (69) even when every other check passes.
+ */
+const GRAPH_CONTENT_SCORE_CAP = 69;
+
+interface FetchTextResult {
+  status: number;
+  text: string;
+  headers?: Headers;
+}
+
+/**
+ * Is there a graph with content? Requires either two page nodes joined by an
+ * edge, or a manifest section with at least one item. One root node is a
+ * placeholder, not a knowledge graph.
+ */
+function inspectGraphContent(
+  summary: FetchTextResult,
+  detail: FetchTextResult,
+  manifest: FetchTextResult,
+): { ok: boolean; detail: string } {
+  if (summary.status !== 200) {
+    return { ok: false, detail: summary.status === 0 ? "unreachable" : `HTTP ${summary.status}` };
+  }
+
+  let parsed: { nodes?: unknown; edges?: unknown };
+  try {
+    parsed = JSON.parse(detail.text) as { nodes?: unknown; edges?: unknown };
+  } catch {
+    const reason =
+      detail.status === 0 ? "unreachable" : detail.status === 200 ? "graph JSON is unreadable" : `HTTP ${detail.status}`;
+    return { ok: false, detail: reason };
+  }
+
+  const nodes = Array.isArray(parsed.nodes) ? parsed.nodes : [];
+  const edges = Array.isArray(parsed.edges) ? parsed.edges : [];
+  const pageIds = new Set<string>();
+  for (const node of nodes) {
+    if (!node || typeof node !== "object") continue;
+    const { id, type } = node as { id?: unknown; type?: unknown };
+    if (type === "page" && typeof id === "string") pageIds.add(id);
+  }
+  let linkedPages = false;
+  for (const edge of edges) {
+    if (!edge || typeof edge !== "object") continue;
+    const { source, target } = edge as { source?: unknown; target?: unknown };
+    if (typeof source === "string" && typeof target === "string" && source !== target) {
+      if (pageIds.has(source) && pageIds.has(target)) {
+        linkedPages = true;
+        break;
+      }
+    }
+  }
+
+  let sectionItems = 0;
+  try {
+    const body = JSON.parse(manifest.text) as { sections?: unknown };
+    for (const section of Array.isArray(body.sections) ? body.sections : []) {
+      if (!section || typeof section !== "object") continue;
+      const items = (section as { items?: unknown }).items;
+      if (Array.isArray(items)) sectionItems += items.length;
+    }
+  } catch {
+    // The manifest has its own check; graph content does not depend on it.
+  }
+
+  if ((pageIds.size >= 2 && linkedPages) || sectionItems >= 1) {
+    return { ok: true, detail: "HTTP 200" };
+  }
+  return { ok: false, detail: "graph has no content" };
 }
 
 /**
@@ -76,14 +151,12 @@ export async function auditUrl(url: string): Promise<AuditResult> {
     14,
   );
   const graph = await fetchText("/graph/v1");
-  add(
-    "knowledge graph (/graph/v1)",
-    graph.status === 200 && /"nodes"\s*:\s*[1-9]/.test(graph.text),
-    graph.status === 0 ? "unreachable" : `HTTP ${graph.status}`,
-    12,
-  );
+  const graphDetail = await fetchText("/graph/v1/graph");
+  const agentEndpoint = await fetchText("/agent");
+  const graphContent = inspectGraphContent(graph, graphDetail, agentEndpoint);
+  add("knowledge graph (/graph/v1)", graphContent.ok, graphContent.detail, 12);
 
-  // 2. robots.txt + AI policy
+  // 2. robots.txt + AI policy: declared is not the same as retrieval allowed.
   const robots = await fetchText("/robots.txt");
   add(
     "robots.txt exists",
@@ -91,11 +164,22 @@ export async function auditUrl(url: string): Promise<AuditResult> {
     robots.status === 0 ? "unreachable" : `HTTP ${robots.status}`,
     10,
   );
+  const policy = robots.status === 200 ? analyzeRobotsPolicy(robots.text) : undefined;
   add(
-    "AI crawler policy (GPTBot/ClaudeBot)",
-    robots.status === 200 && /GPTBot/.test(robots.text) && /ClaudeBot/.test(robots.text),
-    undefined,
-    6,
+    "AI crawler policy declared",
+    policy?.declared ?? false,
+    !policy ? "robots.txt unavailable" : policy.declared ? undefined : "no AI crawler named",
+    3,
+  );
+  add(
+    "AI retrieval allowed (OAI-SearchBot/Claude-User)",
+    policy?.retrievalAllowed ?? false,
+    !policy
+      ? "robots.txt unavailable"
+      : policy.trainingBlocked
+        ? `training blocked: ${policy.blockedTraining.join(", ")}`
+        : "training crawlers allowed",
+    3,
   );
 
   // 3. llms.txt (compat)
@@ -117,7 +201,6 @@ export async function auditUrl(url: string): Promise<AuditResult> {
   const agentsJson = await fetchText("/agents.json");
   const agentsOk = agentsJson.status === 200 && agentsJson.text.trim().startsWith("{");
   add("agents.json manifest exists (compat)", agentsOk, undefined, 6);
-  const agentEndpoint = await fetchText("/agent");
   const agentApiOk = agentEndpoint.status === 200 && agentEndpoint.text.includes('"actions"');
   add(
     "/agent API (info + actions)",
@@ -163,7 +246,8 @@ export async function auditUrl(url: string): Promise<AuditResult> {
 
   const totalWeight = checks.reduce((s, c) => s + c.weight, 0) || 1;
   const earned = checks.filter((c) => c.ok).reduce((s, c) => s + c.weight, 0);
-  const score = Math.round((earned / totalWeight) * 100);
+  let score = Math.round((earned / totalWeight) * 100);
+  if (!graphContent.ok) score = Math.min(score, GRAPH_CONTENT_SCORE_CAP);
   const grade: AuditResult["grade"] =
     score >= 90 ? "A+" : score >= 80 ? "A" : score >= 70 ? "B" : score >= 60 ? "C" : score >= 50 ? "D" : "F";
   const failed = checks.filter((c) => !c.ok);
@@ -211,8 +295,8 @@ export async function probe(flags: ProbeFlags): Promise<void> {
 
   if (noServe) return;
 
-  const server = await serveProbed(url, { result });
-  const p = port ?? 4321;
+  const server = await serveProbed(url, { result, port });
+  const p = server.port;
   console.log(`Serving "${result.config.name}" as an agent surface:`);
   console.log(`  discovery    http://localhost:${p}/.well-known/agent`);
   console.log(`  graph        http://localhost:${p}/graph/v1`);

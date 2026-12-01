@@ -38,12 +38,14 @@ describe("analyzeRobotsPolicy", () => {
     expect(policy.retrievalAllowed).toBe(true);
   });
 
-  test("a specific retrieval block wins over the * allow", () => {
+  test("a specific retrieval block overrides the * allow for that agent", () => {
     const policy = analyzeRobotsPolicy(
       ["User-agent: *", "Allow: /", "", "User-agent: OAI-SearchBot", "Disallow: /", ""].join("\n"),
     );
-    expect(policy.retrievalAllowed).toBe(false);
     expect(policy.blockedRetrieval).toContain("OAI-SearchBot");
+    expect(policy.allowedRetrieval).toContain("Claude-User");
+    // Claude-User still falls back to the * allow, so retrieval is not dead.
+    expect(policy.retrievalAllowed).toBe(true);
   });
 
   test("Allow wins a same-length tie with Disallow", () => {

@@ -77,7 +77,7 @@ describe("BUG-01 — probe fails when it fetched nothing", () => {
       (e: unknown) => e,
     );
     expect(error).toBeInstanceOf(ProbeZeroPagesError);
-    const typed = error as ProbeZeroPagesError;
+    const typed = error as InstanceType<typeof ProbeZeroPagesError>;
     expect(typed.url).toBe(notFound.base);
     expect(typed.message).toContain(notFound.base);
     expect(typed.message).toMatch(/404/);
@@ -94,7 +94,7 @@ describe("BUG-01 — probe fails when it fetched nothing", () => {
       (e: unknown) => e,
     );
     expect(error).toBeInstanceOf(ProbeZeroPagesError);
-    expect((error as ProbeZeroPagesError).message).toContain(dead);
+    expect((error as InstanceType<typeof ProbeZeroPagesError>).message).toContain(dead);
   });
 
   test("a server that closes the socket rejects", async () => {
@@ -235,6 +235,67 @@ describe("BUG-02 — network timeouts", () => {
       await hang.close();
     }
   }, 25_000);
+});
+
+// ── P2-05 (forced by BUG-01): robots groups are per-agent ───────────────
+
+describe("robots.txt groups", () => {
+  test("GPTBot/ClaudeBot blocks do not apply to grapheway", async () => {
+    const site = await listen((req, res) => {
+      const path = new URL(req.url ?? "/", "http://localhost").pathname;
+      if (path === "/robots.txt") {
+        res.setHeader("content-type", "text/plain");
+        res.end(
+          [
+            "User-agent: *",
+            "Allow: /",
+            "",
+            "User-agent: GPTBot",
+            "Disallow: /",
+            "",
+            "User-agent: ClaudeBot",
+            "Disallow: /",
+            "",
+          ].join("\n"),
+        );
+        return;
+      }
+      if (path === "/") {
+        res.setHeader("content-type", "text/html");
+        res.end(htmlPage("Open", `<h1>Open</h1><p>${"content ".repeat(30)}</p>`));
+        return;
+      }
+      res.statusCode = 404;
+      res.end("no");
+    });
+    try {
+      const crawl = await crawlSite(site.base, { maxPages: 2, maxDepth: 1 });
+      expect(crawl.stats.skippedByRobots).toBe(0);
+      expect(crawl.pages.size).toBe(1);
+    } finally {
+      await site.close();
+    }
+  });
+
+  test("a grapheway group is honored", async () => {
+    const site = await listen((req, res) => {
+      const path = new URL(req.url ?? "/", "http://localhost").pathname;
+      if (path === "/robots.txt") {
+        res.setHeader("content-type", "text/plain");
+        res.end("User-agent: grapheway\nDisallow: /\n");
+        return;
+      }
+      res.setHeader("content-type", "text/html");
+      res.end(htmlPage("Blocked", `<h1>Blocked</h1>`));
+    });
+    try {
+      const crawl = await crawlSite(site.base, { maxPages: 2, maxDepth: 1 });
+      expect(crawl.stats.skippedByRobots).toBe(1);
+      expect(crawl.pages.size).toBe(0);
+    } finally {
+      await site.close();
+    }
+  });
 });
 
 // ── BUG-03: redirects stay on the probed origin ─────────────────────────
