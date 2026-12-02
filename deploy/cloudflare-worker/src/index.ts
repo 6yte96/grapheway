@@ -14,7 +14,7 @@
  */
 
 import { crawlSite } from "../../../packages/grapheway/src/probe/crawler.ts";
-import { buildFromCrawl } from "../../../packages/grapheway/src/probe/graph.ts";
+import { buildFromCrawl, emptyProbeReason } from "../../../packages/grapheway/src/probe/graph.ts";
 import { htmlToMarkdown } from "../../../packages/grapheway/src/probe/html.ts";
 import {
   GRAPHEWAY_VERSION,
@@ -145,6 +145,14 @@ export function rateMapSize(): number {
   return rate.size;
 }
 
+/** The crawl fetched nothing; the demo must not present that as success. */
+class EmptyProbeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "EmptyProbeError";
+  }
+}
+
 async function buildAgent(target: string): Promise<ProbeEntry> {
   const key = target.replace(/\/+$/, "");
   const hit = probeCache.get(key);
@@ -156,6 +164,13 @@ async function buildAgent(target: string): Promise<ProbeEntry> {
     concurrency: 3,
     headers: { "user-agent": `grapheway-hosted/${GRAPHEWAY_VERSION} (+https://github.com/6yte96/grapheway)` },
   });
+  // Same rule as BUG-01: a graph with zero pages is a failure, not a
+  // snapshot. Never cache it, never serve it as 200 (BUG-13).
+  if (crawl.pages.size === 0) {
+    throw new EmptyProbeError(
+      `no pages could be fetched from ${key}: ${emptyProbeReason(crawl.stats)}`,
+    );
+  }
   const result = buildFromCrawl(
     key,
     [...crawl.pages.values()],
@@ -307,16 +322,21 @@ export default {
     if (url.pathname === "/graph/v1") {
       const target = url.searchParams.get("url") ?? "";
       if (!isSafeUrl(target)) return json({ error: "Pass ?url=https://public-site.com" }, 400);
-      const entry = await buildAgent(target);
-      return json({
-        version: 0,
-        nodes: entry.graph.nodes.length,
-        edges: entry.graph.edges.length,
-        nodeTypes: [...new Set(entry.graph.nodes.map((n) => n.type))],
-        edgeTypes: [...new Set(entry.graph.edges.map((e) => e.type))],
-        node: `/graph/v1/node?url=${encodeURIComponent(target)}&id=<node-id>`,
-        mcp: `/mcp?url=${encodeURIComponent(target)}`,
-      });
+      try {
+        const entry = await buildAgent(target);
+        return json({
+          version: 0,
+          nodes: entry.graph.nodes.length,
+          edges: entry.graph.edges.length,
+          nodeTypes: [...new Set(entry.graph.nodes.map((n) => n.type))],
+          edgeTypes: [...new Set(entry.graph.edges.map((e) => e.type))],
+          node: `/graph/v1/node?url=${encodeURIComponent(target)}&id=<node-id>`,
+          mcp: `/mcp?url=${encodeURIComponent(target)}`,
+        });
+      } catch (err) {
+        if (err instanceof EmptyProbeError) return json({ error: err.message }, 502);
+        throw err;
+      }
     }
 
     if (url.pathname === "/mcp") {
@@ -357,6 +377,9 @@ export default {
           "x-grapheway-target": target,
         });
       } catch (err) {
+        if (err instanceof EmptyProbeError) {
+          return json({ error: err.message }, 502, { "x-grapheway-target": target });
+        }
         // Log details, return a generic message: raw errors can leak internals.
         console.error("grapheway: MCP request failed", err);
         return json(

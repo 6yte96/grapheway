@@ -47,14 +47,20 @@ Sites that read `A` on an empty graph will drop. That is the fix.
 - Hosted demo: `/graph/v1` and `/mcp` share a 30/min per-IP budget and return
   `429` with `retry-after`; the bucket map is bounded. Health, discovery, the
   manifest and `OPTIONS` stay unrated.
+- Hosted demo: a target that fetched no page returns `502` with the URL and
+  reason instead of a `200` one-node graph, and is not cached. Same rule as
+  `probe` (BUG-01); the demo cannot present a graph of nothing as success.
 - Hosted demo: `/agent` serves a real manifest, discovery and health report
   `GRAPHEWAY_VERSION`, and the health object points at the manifest.
 - Hosted demo SSRF guard: IPv6 loopback, ULA, link-local, IPv4-mapped and more
-  reserved IPv4 ranges are rejected; the markdown fallback never follows a
-  redirect. The README now states the guard is best effort and that Cloudflare's
-  egress rules are the primary control.
+  reserved IPv4 ranges are rejected, including the NAT64 well-known prefix
+  `64:ff9b::/96`; the markdown fallback never follows a redirect. The README now
+  states the guard is best effort and that Cloudflare's egress rules are the
+  primary control.
 - `gateway --probe` on a non-loopback bind resolves the target and refuses
   private addresses; a loopback-only gateway can still probe an intranet.
+- `probe --port 0` and `gateway --port 0` ask the OS for an ephemeral port and
+  the banner prints the bound port instead of coercing `0` to `4321`.
 
 ## [0.3.0] - 2026-11-27
 

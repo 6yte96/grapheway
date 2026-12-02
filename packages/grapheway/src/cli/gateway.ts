@@ -31,7 +31,7 @@ import {
 import { compatHandler } from "../compat/index.js";
 import { createGrapheway, toNodeHandler } from "../web/index.js";
 import { createProbeAgent, probeSite, summarizeProbe } from "../probe/index.js";
-import { positiveInt } from "./commands.ts";
+import { portInt, positiveInt } from "./commands.ts";
 import { loadConfig } from "./load-config.ts";
 
 export interface GatewayFlags {
@@ -70,7 +70,7 @@ export function parseGatewayFlags(args: string[]): GatewayFlags {
   let maxPages: number | undefined;
   for (let i = 0; i < args.length; i++) {
     const a = args[i] ?? "";
-    if (a === "--port" || a === "-p") port = positiveInt(args[++i], 4321) ?? 4321;
+    if (a === "--port" || a === "-p") port = portInt(args[++i], 4321) ?? 4321;
     else if (a === "--host") host = args[++i] ?? "127.0.0.1";
     else if (a === "--probe") probeUrl = args[++i];
     else if (a === "--config" || a === "-c") configPath = args[++i];

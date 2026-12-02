@@ -364,6 +364,16 @@ export function positiveInt(raw: string | undefined, fallback: number): number |
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : undefined;
 }
 
+/**
+ * Parse a port. Unlike other positive-int flags, 0 is valid: it asks the OS
+ * for an ephemeral port, and the serving layers print the real one.
+ */
+export function portInt(raw: string | undefined, fallback: number): number | undefined {
+  if (raw === undefined) return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 && n <= 65_535 ? Math.floor(n) : undefined;
+}
+
 /** Parse `probe` flags: <url> [--port n] [--out dir] [--depth n] [--max-pages n] [--no-serve]. */
 export function parseProbeFlags(args: string[]): ProbeFlags {
   let url = "";
@@ -374,7 +384,7 @@ export function parseProbeFlags(args: string[]): ProbeFlags {
   let noServe = false;
   for (let i = 0; i < args.length; i++) {
     const a = args[i] ?? "";
-    if (a === "--port" || a === "-p") port = positiveInt(args[++i], 4321) ?? 4321;
+    if (a === "--port" || a === "-p") port = portInt(args[++i], 4321) ?? 4321;
     else if (a === "--out" || a === "-o") outDir = args[++i];
     else if (a === "--depth" || a === "-d") depth = positiveInt(args[++i], 3);
     else if (a === "--max-pages" || a === "-m") maxPages = positiveInt(args[++i], 50);

@@ -30,6 +30,27 @@ export interface ProbeStats {
   abortReason?: string;
 }
 
+/** The subset of crawl stats needed to explain an empty result. */
+export interface ProbeFailureStats {
+  skippedByRobots: number;
+  failed: number;
+  failures?: CrawlFailure[];
+  aborted?: boolean;
+  abortReason?: string;
+}
+
+/**
+ * Why a crawl came back empty, in the user's terms. Shared by `probeSite`
+ * (Node) and the hosted Worker so both fail honestly on zero pages.
+ */
+export function emptyProbeReason(stats: ProbeFailureStats): string {
+  if (stats.aborted) return stats.abortReason ?? "the crawl was aborted";
+  const failure = stats.failures?.[0];
+  if (failure) return `${failure.reason} at ${failure.url}`;
+  if (stats.skippedByRobots > 0) return `robots.txt blocked ${stats.skippedByRobots} url(s)`;
+  return "no reachable page was discovered";
+}
+
 export interface ProbeResult {
   config: GraphewayConfig;
   graph: KnowledgeGraph;

@@ -20,7 +20,7 @@
  */
 
 import { trimTrailingSlashes } from "../core/index.js";
-import { buildFromCrawl, type ProbeResult, type ProbeStats } from "./graph.ts";
+import { emptyProbeReason, buildFromCrawl, type ProbeResult, type ProbeStats } from "./graph.ts";
 import { crawlSite, type CrawlOptions } from "./crawler.ts";
 
 export {
@@ -31,7 +31,14 @@ export {
   type CrawlResult,
   type CrawlStats,
 } from "./crawler.ts";
-export { buildFromCrawl, summarizeProbe, type ProbeResult, type ProbeStats } from "./graph.ts";
+export {
+  buildFromCrawl,
+  emptyProbeReason,
+  summarizeProbe,
+  type ProbeFailureStats,
+  type ProbeResult,
+  type ProbeStats,
+} from "./graph.ts";
 export {
   extractPage,
   extractTitle,
@@ -82,16 +89,6 @@ export class ProbeZeroPagesError extends Error {
 }
 
 /** Why a crawl came back empty, in the user's terms. */
-function zeroPageReason(result: ProbeResult): string {
-  if (result.stats.aborted) return result.stats.abortReason ?? "the crawl was aborted";
-  const failure = result.stats.failures?.[0];
-  if (failure) return `${failure.reason} at ${failure.url}`;
-  if (result.stats.skippedByRobots > 0) {
-    return `robots.txt blocked ${result.stats.skippedByRobots} url(s)`;
-  }
-  return "no reachable page was discovered";
-}
-
 /**
  * One-shot: crawl a URL and build its graph + config.
  * Returns everything `serveProbed`/`exportProbed` need. Throws
@@ -103,7 +100,7 @@ export async function probeSite(url: string, options: ProbeOptions = {}): Promis
   const crawl = await crawlSite(origin, options);
   const result = buildFromCrawl(origin, [...crawl.pages.values()], crawl.openApi, crawl.openApiUrl, crawl.stats);
   if (!options.allowEmpty && result.stats.pages === 0) {
-    throw new ProbeZeroPagesError(origin, zeroPageReason(result), result.stats);
+    throw new ProbeZeroPagesError(origin, emptyProbeReason(result.stats), result.stats);
   }
   return result;
 }

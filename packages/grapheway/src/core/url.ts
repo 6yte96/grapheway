@@ -30,10 +30,19 @@ function isPrivateV4(host: string): boolean {
   return false;
 }
 
-/** IPv4 address from the last 32 bits of an IPv4-mapped IPv6 hex tail. */
-function mappedV4(hex: string): string | null {
-  if (!/^[0-9a-f]{1,4}$/.test(hex)) return null;
-  const n = parseInt(hex, 16);
+/** IPv4 embedded in an IPv4-mapped/translated or NAT64 well-known IPv6. */
+function embeddedV4(host: string): string | null {
+  let tail: string;
+  if (host.startsWith("::ffff:")) tail = host.slice("::ffff:".length);
+  else if (host.startsWith("64:ff9b::")) tail = host.slice("64:ff9b::".length);
+  else return null;
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(tail)) return tail;
+  const groups = tail.split(":").filter(Boolean);
+  if (groups.length === 0) return "0.0.0.0";
+  const lowGroup = groups[groups.length - 1]!;
+  const highGroup = groups.length >= 2 ? groups[groups.length - 2]! : "0";
+  if (!/^[0-9a-f]{1,4}$/.test(lowGroup) || !/^[0-9a-f]{1,4}$/.test(highGroup)) return null;
+  const n = (parseInt(highGroup, 16) << 16) | parseInt(lowGroup, 16);
   return `${(n >>> 24) & 255}.${(n >>> 16) & 255}.${(n >>> 8) & 255}.${n & 255}`;
 }
 
@@ -52,15 +61,10 @@ export function isPrivateHost(host: string): boolean {
   if (h === "metadata.google.internal" || h === "metadata.google") return true;
   if (h === "0.0.0.0" || h === "::" || h === "::1") return true;
   if (isPrivateV4(h)) return true;
+  const embedded = embeddedV4(h);
+  if (embedded && isPrivateV4(embedded)) return true;
   // IPv6: ULA (fc00::/7), link-local (fe80::/10).
   if (/^f[cd][0-9a-f]{2}:/.test(h)) return true;
   if (/^fe[89ab][0-9a-f]:/.test(h)) return true;
-  if (h.startsWith("::ffff:")) {
-    const tail = h.slice("::ffff:".length);
-    if (/^\d+\.\d+\.\d+\.\d+$/.test(tail)) return isPrivateV4(tail);
-    const last = tail.split(":").pop() ?? "";
-    const v4 = mappedV4(last);
-    return v4 ? isPrivateV4(v4) : true;
-  }
   return false;
 }
