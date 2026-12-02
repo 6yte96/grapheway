@@ -4,6 +4,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mcpConfigJson, parseGatewayFlags, runGateway } from "../../src/cli/gateway.ts";
+import * as gatewayModule from "../../src/cli/gateway.ts";
+
+// Named through the namespace so a missing export fails these tests, not the
+// whole file, while the fix is red.
+const assertPublicTarget = gatewayModule.assertPublicTarget;
 
 // ── A fake legacy site for probe-mode ─────────────────────────────────────
 const HOME = `<html><head><title>Probe Me | Example</title>
@@ -175,5 +180,36 @@ describe("runGateway", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("BUG-10 — public-bound gateway refuses private targets", () => {
+  test("rejects a DNS name that resolves to loopback", async () => {
+    await expect(
+      assertPublicTarget("https://docs.example", async () => [{ address: "127.0.0.1", family: 4 }]),
+    ).rejects.toThrow(/private/i);
+  });
+
+  test("rejects literal private hosts without resolving", async () => {
+    let called = false;
+    await expect(
+      assertPublicTarget("http://127.0.0.1", async () => {
+        called = true;
+        return [];
+      }),
+    ).rejects.toThrow(/private/i);
+    expect(called).toBe(false);
+  });
+
+  test("accepts a public resolution", async () => {
+    await expect(
+      assertPublicTarget("https://docs.example", async () => [{ address: "93.184.216.34", family: 4 }]),
+    ).resolves.toBeUndefined();
+  });
+
+  test("runGateway refuses a private probe target when bound beyond loopback", async () => {
+    await expect(
+      runGateway({ port: 0, host: "0.0.0.0", probeUrl: "http://127.0.0.1:9" }),
+    ).rejects.toThrow(/private/i);
   });
 });
