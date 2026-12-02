@@ -1,9 +1,7 @@
 import "./globals.css";
 import { Space_Mono, Rubik } from "next/font/google";
 import { PROJECT_CONFIG } from "@/config";
-import { Header } from "@/components/Header";
-import { Footer } from "@/components/Footer";
-import { GraphCanvas } from "@/components/GraphCanvas";
+import { SiteChrome } from "@/components/SiteChrome";
 import { canonical, OG_IMAGE } from "@/lib/seo";
 
 const spaceMono = Space_Mono({
@@ -35,7 +33,7 @@ export const metadata = {
     url: PROJECT_CONFIG.meta.url,
     siteName: PROJECT_CONFIG.brand.name,
     type: "website",
-    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: "grapheway — turn any website into a live knowledge graph and MCP server" }],
+    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: "grapheway, an open door for AI agents on every website" }],
   },
   twitter: {
     card: "summary_large_image",
@@ -58,8 +56,8 @@ export const viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F2F8FC" },
-    { media: "(prefers-color-scheme: dark)", color: "#24221f" },
+    { media: "(prefers-color-scheme: light)", color: "#080A09" },
+    { media: "(prefers-color-scheme: dark)", color: "#080A09" },
   ],
 };
 
@@ -157,11 +155,7 @@ export default function RootLayout({
         />
       </head>
       <body>
-        <div className="grain-overlay" aria-hidden="true" />
-        <GraphCanvas />
-        <Header />
-        <main className="main">{children}</main>
-        <Footer />
+        <SiteChrome>{children}</SiteChrome>
       </body>
     </html>
   );
