@@ -56,7 +56,8 @@ Usage:
       graph.json) and speaks the agent protocol to anyone — MCP over HTTP
       first. Agents connect by pointing their MCP client at /mcp; with
       --probe --refresh <hours> it re-crawls on a schedule and patches the
-      live graph, so subscribers always see the site fresh.
+      live graph, so subscribers always see the site fresh. With --probe on
+      a non-loopback --host, private targets are refused (DNS checked).
 
   grapheway mcp (--probe <url> | --config <file> | --graph <file>)
       Run a stdio MCP server — the universal client path for Claude Desktop,

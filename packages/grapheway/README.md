@@ -235,7 +235,7 @@ No. `llms.txt` is a static, hand-written file. Grapheway is a live map with sear
 No. There is no telemetry. The adoption index is self-submitted and only checks each site's public agent card.
 
 **What about security?**
-The runtime is yours to control, and actions are opt-in. The hosted demo rejects private addresses, respects `robots.txt`, caps the number of pages and rate-limits requests.
+The runtime is yours to control, and actions are opt-in. The hosted demo applies a best-effort private-address guard, respects `robots.txt`, caps the number of pages, refuses cross-origin redirects and rate-limits the crawl routes. Cloudflare's egress rules are the primary control, not the guard.
 
 **Is it ready for production?**
 It is beta (`v0.3.0`). The core is small, tested and dependency-free. Read the [technical reference](https://github.com/6yte96/grapheway/blob/main/docs/technical-reference.md) before a large rollout.

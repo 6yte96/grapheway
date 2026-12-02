@@ -7,9 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Probe and audit honesty (Day-1 batch: BUG-01, BUG-02, BUG-03, BUG-04, BUG-06).
+### Day-1 batch — probe and audit honesty (BUG-01, 02, 03, 04, 06)
 
-### Fixed
+#### Fixed
 - `probe` exits `1` and writes no export when no page could be fetched. A dead
   host, a 404 root, a closed socket and a robots block are reported by URL and
   reason. `probeSite` throws `ProbeZeroPagesError`; pass `allowEmpty: true` for
@@ -28,12 +28,33 @@ Probe and audit honesty (Day-1 batch: BUG-01, BUG-02, BUG-03, BUG-04, BUG-06).
   instead of hanging.
 - `grapheway audit` no longer grades a graph with no content as ready: the graph
   check requires two linked page nodes or a manifest section with an item, and a
-  contentless surface is capped at 69 (grade C). The AI policy is split into "declared"
-  and "retrieval allowed", so blocking every retrieval crawler fails the
-  readiness check while a training block is reported as information.
+  contentless surface is capped at 69 (grade C). The AI policy is split into
+  "declared" and "retrieval allowed", so blocking every retrieval crawler fails
+  the readiness check while a training block is reported as information.
 - A probe graph with zero pages no longer claims snapshot provenance.
 
 Sites that read `A` on an empty graph will drop. That is the fix.
+
+### Day-3 batch — serving origin, hosted demo, SSRF (BUG-05, 07, 08, 10)
+
+#### Added
+- `serveOrigin` option and `setServeOrigin()` on `createGrapheway`. The gateway
+  and probed snapshots use their own origin for discovery, the manifest and the
+  SSE endpoint event. `site.url` stays the site's identity, and mounted sites
+  are unchanged (the option defaults to `config.url`).
+
+#### Fixed
+- Hosted demo: `/graph/v1` and `/mcp` share a 30/min per-IP budget and return
+  `429` with `retry-after`; the bucket map is bounded. Health, discovery, the
+  manifest and `OPTIONS` stay unrated.
+- Hosted demo: `/agent` serves a real manifest, discovery and health report
+  `GRAPHEWAY_VERSION`, and the health object points at the manifest.
+- Hosted demo SSRF guard: IPv6 loopback, ULA, link-local, IPv4-mapped and more
+  reserved IPv4 ranges are rejected; the markdown fallback never follows a
+  redirect. The README now states the guard is best effort and that Cloudflare's
+  egress rules are the primary control.
+- `gateway --probe` on a non-loopback bind resolves the target and refuses
+  private addresses; a loopback-only gateway can still probe an intranet.
 
 ## [0.3.0] - 2026-11-27
 
