@@ -8,9 +8,9 @@ const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "/grapheway";
 
 const ADOPT_URL =
   "https://github.com/6yte96/grapheway/issues/new?template=adopt.yml&title=%5Badopt%5D+";
-const INDEX_URL = "https://6yte96.github.io/grapheway/adopters/";
+const INDEX_URL = "https://grapheway.6yte96.me/adopters/";
 const BADGE_URL =
-  "https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2F6yte96.github.io%2Fgrapheway%2Fadopters.json&query=%24.total&label=agent-ready%20sites&color=0b0e15";
+  "https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgrapheway.6yte96.me%2Fadopters.json&query=%24.total&label=agent-ready%20sites&color=0b0e15";
 
 interface Site {
   name: string;

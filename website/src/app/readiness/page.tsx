@@ -14,7 +14,7 @@ const datasetLd = {
   creator: {
     "@type": "Organization",
     name: "Grapheway",
-    url: "https://6yte96.github.io/grapheway/",
+    url: "https://grapheway.6yte96.me/",
   },
   license: "https://www.gnu.org/licenses/gpl-3.0.html",
 };

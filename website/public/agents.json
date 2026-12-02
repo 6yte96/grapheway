@@ -1,6 +1,6 @@
 {
   "name": "Grapheway",
-  "url": "https://6yte96.github.io/grapheway/",
+  "url": "https://grapheway.6yte96.me/",
   "description": "Open protocol for AI agents to discover, traverse and act on website content as a live knowledge graph.",
   "capabilities": [
     "static-agent-files",
@@ -10,12 +10,12 @@
     "probe"
   ],
   "files": {
-    "llms": "https://6yte96.github.io/grapheway/llms.txt",
-    "agents": "https://6yte96.github.io/grapheway/agents.json",
-    "robots": "https://6yte96.github.io/grapheway/robots.txt",
-    "sitemap": "https://6yte96.github.io/grapheway/sitemap.xml",
-    "version": "https://6yte96.github.io/grapheway/version.json",
-    "discovery": "https://6yte96.github.io/grapheway/.well-known/agent"
+    "llms": "https://grapheway.6yte96.me/llms.txt",
+    "agents": "https://grapheway.6yte96.me/agents.json",
+    "robots": "https://grapheway.6yte96.me/robots.txt",
+    "sitemap": "https://grapheway.6yte96.me/sitemap.xml",
+    "version": "https://grapheway.6yte96.me/version.json",
+    "discovery": "https://grapheway.6yte96.me/.well-known/agent"
   },
   "install": "npx grapheway init",
   "probe": "npx grapheway probe https://example.com",
@@ -25,6 +25,6 @@
     "url": "https://github.com/6yte96/grapheway"
   },
   "hostedMcp": "https://grapheway-mcp.usmani3923.workers.dev/mcp?url=https://expressjs.com",
-  "setup": "https://6yte96.github.io/grapheway/setup/",
-  "writing": "https://6yte96.github.io/grapheway/blog/"
+  "setup": "https://grapheway.6yte96.me/setup/",
+  "writing": "https://grapheway.6yte96.me/blog/"
 }

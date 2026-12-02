@@ -133,7 +133,7 @@ export const PROJECT_CONFIG: ProjectConfig = {
       "web agents",
       "a2a",
     ],
-    url: "https://6yte96.github.io/grapheway/",
+    url: "https://grapheway.6yte96.me/",
     author: "6yte96",
     version: "v0.3.0 (Beta)",
   },

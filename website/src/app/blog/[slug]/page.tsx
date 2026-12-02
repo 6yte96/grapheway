@@ -63,7 +63,7 @@ export default async function ArticlePage({
     publisher: {
       "@type": "Organization",
       name: "Grapheway",
-      url: "https://6yte96.github.io/grapheway/",
+      url: "https://grapheway.6yte96.me/",
     },
   };
 

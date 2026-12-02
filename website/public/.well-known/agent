@@ -2,7 +2,7 @@
   "protocol": "grapheway",
   "version": "0.3.0",
   "name": "Grapheway",
-  "url": "https://6yte96.github.io/grapheway/",
+  "url": "https://grapheway.6yte96.me/",
   "tagline": "Your site opens its own door to AI agents",
   "summary": "Grapheway is an open protocol for AI agents to discover, traverse and act on website content as a live knowledge graph. This landing page is a static agent surface: it publishes llms.txt, agents.json, JSON-LD and a sitemap. The runtime graph and MCP endpoint are available when a site installs the package or runs the gateway.",
   "contact": {
@@ -24,7 +24,7 @@
     "edgeTypes": []
   },
   "endpoints": {
-    "manifest": "https://6yte96.github.io/grapheway/agents.json",
+    "manifest": "https://grapheway.6yte96.me/agents.json",
     "graph": null,
     "mcp": null,
     "actions": null

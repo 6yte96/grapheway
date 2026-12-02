@@ -176,7 +176,7 @@ agent-native surface exists.
 ## The 30-site reality check
 
 We published the full results at
-[the Agent Readiness Index](https://6yte96.github.io/grapheway/readiness/).
+[the Agent Readiness Index](https://grapheway.6yte96.me/readiness/).
 A few patterns stood out:
 
 - The average score was **28/100**.
@@ -258,9 +258,9 @@ npx -y grapheway@latest audit https://your-site.com
 ```
 
 If you want the full reports, start with the
-[Agent Readiness Index](https://6yte96.github.io/grapheway/readiness/). If you
+[Agent Readiness Index](https://grapheway.6yte96.me/readiness/). If you
 build this into your site, add it to the
-[live adoption index](https://6yte96.github.io/grapheway/adopters/) so other
+[live adoption index](https://grapheway.6yte96.me/adopters/) so other
 teams can see what good looks like.
 
 ---
