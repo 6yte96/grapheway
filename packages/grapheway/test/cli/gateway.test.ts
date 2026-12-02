@@ -81,6 +81,8 @@ describe("runGateway", () => {
       // Discovery + graph.
       const discovery = await (await fetch(url + "/.well-known/agent")).json();
       expect(discovery.protocol).toBe("grapheway");
+      expect(discovery.endpoints.manifest).toBe(url + "/agent");
+      expect(discovery.endpoints.mcp).toBe(url + "/mcp");
       const summary = await (await fetch(url + "/graph/v1")).json();
       expect(summary.nodes).toBeGreaterThan(0);
 
@@ -92,6 +94,7 @@ describe("runGateway", () => {
       // Agent manifest.
       const manifest = await (await fetch(url + "/agent")).json();
       expect(manifest.site.name).toContain("Probe Me");
+      expect(manifest.endpoints.manifest).toBe(url + "/agent");
     } finally {
       await gw.close();
     }
@@ -129,6 +132,7 @@ describe("runGateway", () => {
       try {
         const manifest = await (await fetch(url + "/agent")).json();
         expect(manifest.site.name).toBe("Gateway Config Site");
+        expect(manifest.endpoints.manifest).toBe(url + "/agent");
         const llms = await fetch(url + "/llms.txt");
         expect(llms.status).toBe(200);
         expect(await llms.text()).toContain("# Gateway Config Site");
