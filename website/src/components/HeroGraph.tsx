@@ -894,19 +894,19 @@ export function HeroGraph() {
       const isDark = document.documentElement.classList.contains("dark");
       return {
         isDark,
-        rule: isDark ? "#F2F8FC" : "#000000",
+        rule: isDark ? "#ffffff" : "#000000",
         ruleSoft: isDark ? "rgba(242, 248, 252, 0.16)" : "rgba(0, 0, 0, 0.14)",
         ruleFaint: isDark ? "rgba(242, 248, 252, 0.06)" : "rgba(0, 0, 0, 0.05)",
-        ink: isDark ? "#F2F8FC" : "#000000",
+        ink: isDark ? "#ffffff" : "#000000",
         inkMuted: isDark ? "rgba(242, 248, 252, 0.65)" : "rgba(0, 0, 0, 0.62)",
-        highlightBg: isDark ? "#F2F8FC" : "#000000",
-        highlightText: isDark ? "#24221f" : "#F2F8FC",
+        highlightBg: isDark ? "#ffffff" : "#000000",
+        highlightText: isDark ? "#000000" : "#ffffff",
         surface: isDark ? "#282420" : "#ffffff",
-        amber: isDark ? "#f5b942" : "#b45309",
-        amberRgb: isDark ? "245, 185, 66" : "0, 0, 0",
-        wireBack: isDark ? "rgba(245, 185, 66, 0.04)" : "rgba(0, 0, 0, 0.035)",
-        wireFront: isDark ? "rgba(245, 185, 66, 0.12)" : "rgba(0, 0, 0, 0.11)",
-        wireEquator: isDark ? "rgba(245, 185, 66, 0.24)" : "rgba(0, 0, 0, 0.22)",
+        amber: isDark ? "#000000" : "#000000",
+        amberRgb: isDark ? "0, 0, 0" : "0, 0, 0",
+        wireBack: isDark ? "rgba(0, 0, 0, 0.04)" : "rgba(0, 0, 0, 0.035)",
+        wireFront: isDark ? "rgba(0, 0, 0, 0.12)" : "rgba(0, 0, 0, 0.11)",
+        wireEquator: isDark ? "rgba(0, 0, 0, 0.24)" : "rgba(0, 0, 0, 0.22)",
       };
     }
 
@@ -1048,9 +1048,9 @@ export function HeroGraph() {
         R
       );
       if (p.isDark) {
-        sphereGrad.addColorStop(0, "rgba(245, 185, 66, 0.06)");
+        sphereGrad.addColorStop(0, "rgba(0, 0, 0, 0.06)");
         sphereGrad.addColorStop(0.65, "rgba(255, 255, 255, 0.015)");
-        sphereGrad.addColorStop(1, "rgba(245, 185, 66, 0.035)");
+        sphereGrad.addColorStop(1, "rgba(0, 0, 0, 0.035)");
       } else {
         sphereGrad.addColorStop(0, "rgba(0, 0, 0, 0.03)");
         sphereGrad.addColorStop(0.65, "rgba(0, 0, 0, 0.01)");
@@ -1377,7 +1377,7 @@ export function HeroGraph() {
           );
           haloGrad.addColorStop(
             0,
-            p.isDark ? "rgba(245, 185, 66, 0.25)" : "rgba(0, 0, 0, 0.15)"
+            p.isDark ? "rgba(0, 0, 0, 0.25)" : "rgba(0, 0, 0, 0.15)"
           );
           haloGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
           g.beginPath();

@@ -52,7 +52,7 @@ export function Benchmarks() {
         className="font-mono text-xs text-muted-foreground"
       >
         <span className="telemetry-pill">
-          <span style={{ color: "#10b981" }}>●</span>
+          <span style={{ color: "#000000" }}>●</span>
           <span>Probe Verified</span>
         </span>
       </div>

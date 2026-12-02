@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { PROJECT_CONFIG } from "@/config";
-import { ThemeToggle } from "./ThemeToggle";
 
 export function Header() {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -110,7 +109,6 @@ export function Header() {
               <i className="fab fa-github mr-1"></i>
               <span>GitHub</span>
             </a>
-            <ThemeToggle />
           </div>
         </nav>
       </header>
@@ -171,9 +169,6 @@ export function Header() {
           </a>
         </nav>
 
-        <div className="drawer-footer">
-          <ThemeToggle />
-        </div>
       </aside>
     </>
   );

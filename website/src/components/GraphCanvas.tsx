@@ -135,7 +135,7 @@ export function GraphCanvas() {
       // paper first: the canvas carries the page background itself so
       // no element's background can ever paint over the graph
       const isDark = document.documentElement.classList.contains("dark");
-      g.fillStyle = isDark ? "#24221f" : "#F2F8FC";
+      g.fillStyle = isDark ? "#000000" : "#ffffff";
       g.fillRect(0, 0, width, height);
 
       // faint engineering graph blueprint grid
