@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
@@ -7,6 +7,7 @@ import { createServer as createBareServer } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { parseProbeFlags } from "../../src/cli/commands.ts";
 
 const CLI = fileURLToPath(new URL("../../src/cli/cli.ts", import.meta.url));
 
@@ -132,13 +133,8 @@ describe("BUG-01 — the CLI must not export an empty snapshot", () => {
 });
 
 describe("BUG-04 — probe --port must bind the port it prints", () => {
-  test("the banner port is the listening port and serves discovery", async () => {
-    const port = await freePort();
-    const child = spawn(process.execPath, [CLI, "probe", onePage.base, "--max-pages", "1", "--port", String(port)], {
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-
-    const printed = await new Promise<number>((resolve, reject) => {
+  function readBannerPort(child: ChildProcess): Promise<number> {
+    return new Promise<number>((resolve, reject) => {
       let buffer = "";
       const timer = setTimeout(() => {
         child.kill("SIGKILL");
@@ -157,23 +153,55 @@ describe("BUG-04 — probe --port must bind the port it prints", () => {
         reject(new Error(`probe exited before serving (code ${code}):\n${buffer}`));
       });
     });
+  }
 
+  async function stopChild(child: ChildProcess): Promise<void> {
+    child.kill("SIGTERM");
+    await new Promise<void>((resolve) => {
+      if (child.exitCode !== null) return resolve();
+      child.once("exit", () => resolve());
+      setTimeout(() => {
+        child.kill("SIGKILL");
+        resolve();
+      }, 2000);
+    });
+  }
+
+  function spawnProbe(port: string): ChildProcess {
+    return spawn(process.execPath, [CLI, "probe", onePage.base, "--max-pages", "1", "--port", port], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  }
+
+  test("the banner port is the listening port and serves discovery", async () => {
+    const port = await freePort();
+    const child = spawnProbe(String(port));
     try {
+      const printed = await readBannerPort(child);
       expect(printed).toBe(port);
       const res = await fetch(`http://127.0.0.1:${port}/.well-known/agent`);
       expect(res.status).toBe(200);
       const discovery = (await res.json()) as { protocol?: string };
       expect(discovery.protocol).toBe("grapheway");
     } finally {
-      child.kill("SIGTERM");
-      await new Promise<void>((resolve) => {
-        if (child.exitCode !== null) return resolve();
-        child.once("exit", () => resolve());
-        setTimeout(() => {
-          child.kill("SIGKILL");
-          resolve();
-        }, 2000);
-      });
+      await stopChild(child);
     }
   }, 25_000);
+
+  test("--port 0 binds an ephemeral port instead of falling back to 4321", async () => {
+    const child = spawnProbe("0");
+    try {
+      const printed = await readBannerPort(child);
+      expect(printed).toBeGreaterThan(0);
+      expect(printed).not.toBe(4321);
+      const res = await fetch(`http://127.0.0.1:${printed}/.well-known/agent`);
+      expect(res.status).toBe(200);
+    } finally {
+      await stopChild(child);
+    }
+  }, 25_000);
+
+  test("parseProbeFlags keeps --port 0", () => {
+    expect(parseProbeFlags(["https://x.example", "--port", "0"]).port).toBe(0);
+  });
 });

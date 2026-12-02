@@ -68,6 +68,10 @@ describe("parseGatewayFlags", () => {
     const flags = parseGatewayFlags(["--probe", "https://x.example", "--save", "g.json"]);
     expect(flags.savePath).toBe("g.json");
   });
+
+  test("--port 0 is passed through for an ephemeral port", () => {
+    expect(parseGatewayFlags(["--graph", "g.json", "--port", "0"]).port).toBe(0);
+  });
 });
 
 describe("mcpConfigJson", () => {

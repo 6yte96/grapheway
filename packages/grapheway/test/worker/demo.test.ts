@@ -94,6 +94,36 @@ describe("BUG-07 — every expensive route shares one per-IP budget", () => {
   });
 });
 
+describe("BUG-13 — no graph of nothing", () => {
+  test("/graph/v1 returns 502 with a named reason when the crawl fetched no page", async () => {
+    const res = await worker.fetch(
+      request("/graph/v1?url=https://no-such-host-grapheway.invalid", { headers: ipHeader(13) }),
+    );
+    expect(res.status).toBe(502);
+    const body = (await res.json()) as any;
+    expect(String(body.error)).toMatch(/no pages/i);
+    expect(String(body.error)).toContain("no-such-host-grapheway.invalid");
+  }, 20_000);
+
+  test("/mcp returns the same 502 instead of a generic 500", async () => {
+    const res = await worker.fetch(
+      request("/mcp?url=https://no-such-host-grapheway.invalid", {
+        method: "POST",
+        headers: { ...ipHeader(14), "content-type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "initialize",
+          params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "t", version: "1" } },
+        }),
+      }),
+    );
+    expect(res.status).toBe(502);
+    const body = (await res.json()) as any;
+    expect(String(body.error)).toMatch(/no pages/i);
+  }, 20_000);
+});
+
 describe("BUG-10 — SSRF guard", () => {
   test("rejects loopback, private, metadata and non-http(s) targets", () => {
     const blocked = [
