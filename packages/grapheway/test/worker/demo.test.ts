@@ -167,3 +167,149 @@ describe("BUG-10 — SSRF guard", () => {
     expect(mcp.status).toBe(400);
   });
 });
+
+// ── Hosted demo: the advertised node link resolves (BUG-16) ──
+
+const NODE_SITE = "https://qa-node-032.example";
+const NODE_PAGE_ID = `${NODE_SITE}/docs`;
+
+function htmlPage(title: string, body: string): string {
+  return (
+    "<!doctype html><html><head>" +
+    `<title>${title}</title><meta name="description" content="${title} page">` +
+    `</head><body><h1>${title}</h1>${body}</body></html>`
+  );
+}
+
+/**
+ * Replace the global fetch with a small live-shaped site for the crawl, so
+ * the demo's own routing is what the test exercises. Counts every call so a
+ * guard test can prove nothing was fetched.
+ */
+function stubSite(): { calls: () => number; reset: () => void; restore: () => void } {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    calls++;
+    const href = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const u = new URL(href);
+    if (u.host !== "qa-node-032.example") {
+      return new Response("blocked", { status: 400 });
+    }
+    if (u.pathname === "/robots.txt") {
+      return new Response("User-agent: *\nAllow: /\n", {
+        status: 200,
+        headers: { "content-type": "text/plain" },
+      });
+    }
+    if (u.pathname === "/docs") {
+      return new Response(htmlPage("Stub Docs", '<a href="/">Home</a>'), {
+        status: 200,
+        headers: { "content-type": "text/html" },
+      });
+    }
+    if (u.pathname === "/") {
+      return new Response(htmlPage("Stub Home", '<a href="/docs">Docs</a>'), {
+        status: 200,
+        headers: { "content-type": "text/html" },
+      });
+    }
+    return new Response("not found", { status: 404 });
+  }) as typeof fetch;
+  return {
+    calls: () => calls,
+    reset: () => {
+      calls = 0;
+    },
+    restore: () => {
+      globalThis.fetch = originalFetch;
+    },
+  };
+}
+
+describe("BUG-16 — the node link advertised by /graph/v1 resolves", () => {
+  test("following the advertised link returns that node", async () => {
+    const site = stubSite();
+    try {
+      const index = await worker.fetch(
+        request(`/graph/v1?url=${encodeURIComponent(NODE_SITE)}`, { headers: ipHeader(20) }),
+      );
+      expect(index.status).toBe(200);
+      const body = (await index.json()) as any;
+      expect(String(body.node)).toContain("/graph/v1/node?url=");
+
+      // Follow the advertised link verbatim, replacing only its placeholder.
+      const advertised = String(body.node).replace("<node-id>", encodeURIComponent(NODE_PAGE_ID));
+      const res = await worker.fetch(
+        new Request(`https://demo.example${advertised}`, { headers: ipHeader(20) }),
+      );
+      expect(res.status).toBe(200);
+      const node = (await res.json()) as any;
+      expect(node.id).toBe(NODE_PAGE_ID);
+      expect(node.type).toBe("page");
+      expect(node.props.url).toBe(NODE_PAGE_ID);
+    } finally {
+      site.restore();
+    }
+  }, 20_000);
+
+  test("an unknown id is the graph-node 404, not the generic route 404", async () => {
+    const site = stubSite();
+    try {
+      const res = await worker.fetch(
+        request(
+          `/graph/v1/node?url=${encodeURIComponent(NODE_SITE)}&id=${encodeURIComponent("nope")}`,
+          { headers: ipHeader(21) },
+        ),
+      );
+      expect(res.status).toBe(404);
+      const body = (await res.json()) as any;
+      expect(body.error).toBe("Unknown node");
+      expect(body.id).toBe("nope");
+      expect(body.routes).toBeUndefined();
+    } finally {
+      site.restore();
+    }
+  }, 20_000);
+
+  test("an unsafe url is rejected before any crawl", async () => {
+    const site = stubSite();
+    try {
+      site.reset();
+      const res = await worker.fetch(
+        request(
+          `/graph/v1/node?url=${encodeURIComponent("http://127.0.0.1")}&id=${encodeURIComponent("root")}`,
+          { headers: ipHeader(22) },
+        ),
+      );
+      expect(res.status).toBe(400);
+      expect(site.calls()).toBe(0);
+    } finally {
+      site.restore();
+    }
+  });
+
+  test("the node route shares the per-IP budget", async () => {
+    const headers = ipHeader(23);
+    const target = encodeURIComponent("http://127.0.0.1");
+    for (let i = 0; i < 30; i++) {
+      const res = await worker.fetch(request(`/graph/v1/node?url=${target}&id=x`, { headers }));
+      expect(res.status).toBe(400);
+    }
+    const limited = await worker.fetch(request(`/graph/v1/node?url=${target}&id=x`, { headers }));
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("retry-after")).toMatch(/^\d+$/);
+  });
+
+  test("an empty crawl is the same named 502 as /graph/v1", async () => {
+    const res = await worker.fetch(
+      request(
+        `/graph/v1/node?url=${encodeURIComponent("https://no-such-host-node-grapheway.invalid")}&id=root`,
+        { headers: ipHeader(24) },
+      ),
+    );
+    expect(res.status).toBe(502);
+    const body = (await res.json()) as any;
+    expect(String(body.error)).toMatch(/no pages/i);
+  }, 20_000);
+});
