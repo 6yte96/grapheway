@@ -307,7 +307,7 @@ export default {
       return json(buildManifest(demoConfig(url.origin)));
     }
 
-    if (url.pathname === "/graph/v1" || url.pathname === "/mcp") {
+    if (url.pathname === "/graph/v1" || url.pathname === "/graph/v1/node" || url.pathname === "/mcp") {
       const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
       const limit = checkRateLimit(ip);
       if (limit.limited) {
@@ -332,6 +332,29 @@ export default {
           edgeTypes: [...new Set(entry.graph.edges.map((e) => e.type))],
           node: `/graph/v1/node?url=${encodeURIComponent(target)}&id=<node-id>`,
           mcp: `/mcp?url=${encodeURIComponent(target)}`,
+        });
+      } catch (err) {
+        if (err instanceof EmptyProbeError) return json({ error: err.message }, 502);
+        throw err;
+      }
+    }
+
+    if (url.pathname === "/graph/v1/node") {
+      const target = url.searchParams.get("url") ?? "";
+      if (!isSafeUrl(target)) return json({ error: "Pass ?url=https://public-site.com" }, 400);
+      const id = url.searchParams.get("id") ?? "";
+      try {
+        const entry = await buildAgent(target);
+        // Same handler the MCP readNode dep uses, so the node shape, 404 and
+        // _meta are the core contract rather than a second implementation.
+        const res = await entry.agent.handler({
+          method: "GET",
+          url: `/graph/v1/node?id=${encodeURIComponent(id)}`,
+          headers: {},
+        });
+        return new Response(res.body, {
+          status: res.status,
+          headers: { ...CORS, ...res.headers, "content-type": res.contentType },
         });
       } catch (err) {
         if (err instanceof EmptyProbeError) return json({ error: err.message }, 502);
@@ -397,7 +420,15 @@ export default {
     return json(
       {
         error: "Not found",
-        routes: ["/", "/health", "/.well-known/agent", "/agent", "/graph/v1?url=<site>", "/mcp?url=<site>"],
+        routes: [
+          "/",
+          "/health",
+          "/.well-known/agent",
+          "/agent",
+          "/graph/v1?url=<site>",
+          "/graph/v1/node?url=<site>&id=<node-id>",
+          "/mcp?url=<site>",
+        ],
         install: "npx grapheway init",
       },
       404,
