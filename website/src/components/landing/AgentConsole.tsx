@@ -67,6 +67,7 @@ export function AgentConsole() {
               })}
             </code>
           </pre>
+          <p className="gw-term-foot">{session.initAfter}</p>
         </div>
       </div>
     </div>

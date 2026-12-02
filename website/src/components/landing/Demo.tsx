@@ -30,7 +30,7 @@ export function Demo() {
   };
 
   return (
-    <section className="gw-section gw-demo-section" id="how">
+    <section className="gw-section gw-demo-section" id="run">
       <div className="gw-wrap">
         <div className="gw-section__head">
           <div className="gw-section__meta">
