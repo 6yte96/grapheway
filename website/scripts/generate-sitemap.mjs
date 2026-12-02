@@ -10,7 +10,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const root = process.cwd();
-const base = "https://6yte96.github.io/grapheway";
+const base = "https://grapheway.6yte96.me";
 const today = new Date().toISOString().slice(0, 10);
 
 const data = JSON.parse(

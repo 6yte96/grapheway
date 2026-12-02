@@ -48,7 +48,7 @@ export default async function ReadinessReport({
     author: {
       "@type": "Organization",
       name: "Grapheway",
-      url: "https://6yte96.github.io/grapheway/",
+      url: "https://grapheway.6yte96.me/",
     },
   };
 

@@ -165,7 +165,7 @@ The gap is not content quality. It is the absence of an agent-native layer:
 discovery, graph, actions and MCP.
 
 The full reports are public at
-[the Agent Readiness Index](https://6yte96.github.io/grapheway/readiness/).
+[the Agent Readiness Index](https://grapheway.6yte96.me/readiness/).
 If your site is not listed, run the audit and see your own gaps.
 
 ## Frequently asked questions
@@ -207,9 +207,9 @@ Keep the file. Add the map. Then measure what agents can actually accomplish.
 npx -y grapheway@latest audit https://your-site.com
 ```
 
-Start with the [readiness report](https://6yte96.github.io/grapheway/readiness/),
+Start with the [readiness report](https://grapheway.6yte96.me/readiness/),
 then add your site to the
-[live adoption index](https://6yte96.github.io/grapheway/adopters/) when it is
+[live adoption index](https://grapheway.6yte96.me/adopters/) when it is
 ready.
 
 ---

@@ -99,7 +99,7 @@ export function Support() {
                 </button>
 
                 <a
-                  href="https://6yte96.github.io/grapheway/adopters/"
+                  href="https://grapheway.6yte96.me/adopters/"
                   className="support-btn"
                   aria-label="Open the live adopter index"
                 >

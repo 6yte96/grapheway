@@ -27,7 +27,7 @@ const data = {
   repository: repo,
   release: `${repo}/releases/tag/v${version}`,
   changelog: `${repo}/blob/main/CHANGELOG.md`,
-  website: "https://6yte96.github.io/grapheway/",
+  website: "https://grapheway.6yte96.me/",
 };
 
 await writeFile(
