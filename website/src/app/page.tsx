@@ -3,9 +3,8 @@ import { Instrument_Sans, Instrument_Serif, JetBrains_Mono } from "next/font/goo
 import { Agents } from "@/components/landing/Agents";
 import { Clients } from "@/components/landing/Clients";
 import { Close } from "@/components/landing/Close";
-import { Demo } from "@/components/landing/Demo";
 import { Hero } from "@/components/landing/Hero";
-import { AgentConsole } from "@/components/landing/AgentConsole";
+import { SampleRun } from "@/components/landing/SampleRun";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNav } from "@/components/landing/LandingNav";
 import { Shift } from "@/components/landing/Shift";
@@ -48,14 +47,9 @@ export default function LandingPage() {
       <LandingNav />
       <main id="main" tabIndex={-1}>
         <Hero />
+        <SampleRun />
         <Clients />
         <Shift />
-        <section id="how" className="gw-section gw-how">
-          <div className="gw-wrap">
-            <AgentConsole />
-          </div>
-        </section>
-        <Demo />
         <Surface />
         <Agents />
         <Close />

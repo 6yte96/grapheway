@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { AskArt, GraphArt, CiteArt, ArtLink } from "./Artifacts";
 import { shift } from "./content";
 
 function ArrowUpRight() {
@@ -16,8 +15,6 @@ function ArrowUpRight() {
   );
 }
 
-const arts = { ask: AskArt, graph: GraphArt, cite: CiteArt };
-
 export function Shift() {
   return (
     <section className="gw-section gw-shift" id="why">
@@ -30,24 +27,23 @@ export function Shift() {
           <p className="gw-statement__lede">{shift.lede}</p>
         </div>
 
-        <div className="gw-shift__trio">
-          {shift.trio.map((cell) => {
-            const Art = arts[cell.art as keyof typeof arts] ?? GraphArt;
-            return (
-              <div className="gw-shift__cell" key={cell.title}>
-                <Art />
-                <h3 className="gw-shift__celltitle">{cell.title}</h3>
-                <p className="gw-shift__celltext">{cell.text}</p>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="gw-shift__cta">
-          <Link href={shift.cta.href} className="gw-textlink">
-            {shift.cta.label}
-            <ArrowUpRight />
-          </Link>
+        <div className="gw-compare">
+          <div className="gw-compare__col gw-compare__col--old">
+            <span className="gw-compare__label">Without grapheway</span>
+            <ul>
+              {shift.compare.map((row) => (
+                <li key={row.old}>{row.old}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="gw-compare__col gw-compare__col--new">
+            <span className="gw-compare__label">With grapheway</span>
+            <ul>
+              {shift.compare.map((row) => (
+                <li key={row.next}>{row.next}</li>
+              ))}
+            </ul>
+          </div>
         </div>
 
         <p className="gw-receipt">

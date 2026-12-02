@@ -1,7 +1,7 @@
-import { AgentConsole } from "./AgentConsole";
+import Link from "next/link";
 import { CommandBox } from "./CommandBox";
-import { HeroArtifacts } from "./Artifacts";
-import { hero } from "./content";
+import { HeroCardGraph } from "./HeroCardGraph";
+import { hero, site } from "./content";
 
 function ArrowDown() {
   return (
@@ -21,46 +21,56 @@ export function Hero() {
   return (
     <section className="gw-hero">
       <div className="gw-wrap">
-        <HeroArtifacts />
-
-        <div className="gw-hero__copy">
-          <p className="gw-hero__eyebrow">Open protocol / public beta</p>
-
-          <h1 className="gw-hero__title">
-            <span className="gw-hero__line">{hero.titleLead}</span>{" "}
-            <span className="gw-hero__line gw-hero__line--display">
-              {hero.titleAccent}
-              <span className="gw-dot">.</span>
+        <div className="gw-hero__card">
+          <div className="gw-hero__meta">
+            <span>Open protocol</span>
+            <span>
+              {site.version} / {site.status.toLowerCase()}
             </span>
-          </h1>
-
-          <p className="gw-hero__lede">{hero.lede}</p>
-
-          <div className="gw-hero__action">
-            <span className="gw-label">{hero.commandLabel}</span>
-            <CommandBox
-              id="install"
-              command={hero.command}
-              hint={hero.commandHint}
-              label="Copy the install command"
-            />
-            <noscript>
-              <p className="gw-noscript">
-                JavaScript is off. Select the command above and copy it
-                manually.
-              </p>
-            </noscript>
           </div>
 
-          <div className="gw-hero__links">
-            <a className="gw-textlink" href={hero.secondary.href}>
-              {hero.secondary.label}
+          <div className="gw-hero__grid">
+            <div className="gw-hero__copy">
+              <h1 className="gw-hero__title">
+                <span className="gw-hero__line">{hero.titleLead}</span>{" "}
+                <span className="gw-hero__line gw-hero__line--display">
+                  {hero.titleAccent}
+                  <span className="gw-dot">.</span>
+                </span>
+              </h1>
+
+              <p className="gw-hero__lede">{hero.lede}</p>
+
+              <div className="gw-hero__action">
+                <span className="gw-label">{hero.commandLabel}</span>
+                <CommandBox
+                  id="install"
+                  command={hero.command}
+                  hint={hero.commandHint}
+                  label="Copy the install command"
+                />
+                <noscript>
+                  <p className="gw-noscript">
+                    JavaScript is off. Select the command above and copy it
+                    manually.
+                  </p>
+                </noscript>
+              </div>
+            </div>
+
+            <div className="gw-hero__visual">
+              <HeroCardGraph />
+            </div>
+          </div>
+
+          <div className="gw-hero__foot">
+            <p>Zero dependencies. No account. No API key. GPLv3.</p>
+            <a className="gw-textlink" href="#how">
+              See how it works
               <ArrowDown />
             </a>
           </div>
         </div>
-
-        <AgentConsole />
       </div>
     </section>
   );

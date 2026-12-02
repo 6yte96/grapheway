@@ -17,12 +17,7 @@ function GitHubIcon() {
 function CloseIcon() {
   return (
     <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
-      <path
-        d="m3.5 3.5 9 9m0-9-9 9"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-      />
+      <path d="m3.5 3.5 9 9m0-9-9 9" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
     </svg>
   );
 }
@@ -51,7 +46,6 @@ export function LandingNav() {
 
   useEffect(() => {
     if (!open) return;
-
     const drawer = drawerRef.current;
     const getFocusables = () =>
       Array.from(
@@ -93,19 +87,20 @@ export function LandingNav() {
 
   const close = () => setOpen(false);
 
-  const hashLink = (href: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault();
-    close();
-    window.requestAnimationFrame(() => {
-      const target = document.querySelector<HTMLElement>(href);
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      target?.scrollIntoView({
-        behavior: reduced ? "auto" : "smooth",
-        block: "start",
+  const hashLink =
+    (href: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
+      event.preventDefault();
+      close();
+      window.requestAnimationFrame(() => {
+        const target = document.querySelector<HTMLElement>(href);
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        target?.scrollIntoView({
+          behavior: reduced ? "auto" : "smooth",
+          block: "start",
+        });
+        window.history.replaceState(null, "", href);
       });
-      window.history.replaceState(null, "", href);
-    });
-  };
+    };
 
   return (
     <>
@@ -115,16 +110,14 @@ export function LandingNav() {
 
       <header className={`gw-nav ${scrolled ? "is-scrolled" : ""}`}>
         <div className="gw-wrap gw-nav__inner">
-          <div className="gw-pill gw-pill--brand">
-            <Link href="/" className="gw-brand">
-              <Mark size={22} />
-              <span className="gw-brand__name">grapheway</span>
-              <span className="gw-brand__beta">beta</span>
-              <span className="gw-sr-only"> home</span>
-            </Link>
-          </div>
+          <Link href="/" className="gw-brand">
+            <Mark size={22} />
+            <span className="gw-brand__name">grapheway</span>
+            <span className="gw-brand__beta">beta</span>
+            <span className="gw-sr-only"> home</span>
+          </Link>
 
-          <nav className="gw-pill gw-pill--links" aria-label="Primary">
+          <nav className="gw-nav__links" aria-label="Primary">
             {navLinks.map((link) =>
               link.href.startsWith("/") ? (
                 <Link key={link.href} href={link.href} className="gw-nav__link">
@@ -138,7 +131,7 @@ export function LandingNav() {
             )}
           </nav>
 
-          <div className="gw-pill gw-pill--actions">
+          <div className="gw-nav__actions">
             <a
               className="gw-nav__github"
               href={site.github}
@@ -151,15 +144,6 @@ export function LandingNav() {
             </a>
             <a className="gw-btn gw-btn--accent gw-nav__install" href="#install">
               Install
-              <svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true">
-                <path
-                  d="M8 3v9M4.5 8.5 8 12l3.5-3.5"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
             </a>
             <button
               ref={triggerRef}
@@ -189,6 +173,7 @@ export function LandingNav() {
             <Link href="/" className="gw-brand" onClick={close}>
               <Mark size={24} />
               <span className="gw-brand__name">grapheway</span>
+              <span className="gw-sr-only"> home</span>
             </Link>
             <button
               ref={closeRef}

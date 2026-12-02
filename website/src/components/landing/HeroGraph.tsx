@@ -102,13 +102,6 @@ export function HeroGraph() {
       role="img"
       aria-label="A hub and spoke graph. The live graph of your.site sits at the center, connected by tubes to the content pages docs, pricing and changelog on the left, and to the agent surfaces discovery, graph, MCP and actions on the right. The graph tube is highlighted."
     >
-      <span className="gw-hg__group gw-hg__group--left" aria-hidden="true">
-        {graph.groups.content} <b>{graph.content.length}</b>
-      </span>
-      <span className="gw-hg__group gw-hg__group--right" aria-hidden="true">
-        {graph.groups.surface} <b>{graph.surfaces.length}</b>
-      </span>
-
       <svg
         className="gw-hg__edges"
         viewBox="0 0 100 100"
@@ -187,7 +180,6 @@ export function HeroGraph() {
         <span className="gw-hg__dot gw-hg__dot--left" />
         <span className="gw-hg__dot gw-hg__dot--right" />
         <span className="gw-hg__hub-name">{graph.center}</span>
-        <span className="gw-hg__hub-sub">{graph.hubSub}</span>
       </span>
 
       {graph.content.map((node, index) => (
