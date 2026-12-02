@@ -130,6 +130,7 @@ export async function runGateway(flags: GatewayFlags): Promise<GatewayHandle> {
 
   let name: string;
   let handler: ReturnType<typeof createGrapheway>["handler"];
+  let serveAgent: ReturnType<typeof createGrapheway> | undefined;
   let compat: ReturnType<typeof compatHandler> | undefined;
   let refreshTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -140,6 +141,7 @@ export async function runGateway(flags: GatewayFlags): Promise<GatewayHandle> {
     const holder = createProbeAgent(origin, result);
     name = result.config.name;
     handler = holder.agent.handler;
+    serveAgent = holder.agent;
 
     const persist = async (snapshot: typeof result) => {
       if (!savePath) return;
@@ -177,6 +179,7 @@ export async function runGateway(flags: GatewayFlags): Promise<GatewayHandle> {
     compat = compatHandler(config);
     name = config.name;
     handler = agent.handler;
+    serveAgent = agent;
   } else {
     // --graph <file>: hold an exported graph.json ({ config, graph }).
     const raw = await readFile(graphPath!, "utf8");
@@ -189,6 +192,7 @@ export async function runGateway(flags: GatewayFlags): Promise<GatewayHandle> {
     const agent = createGrapheway(config, { graph: { builder: () => data.graph! } });
     name = config.name;
     handler = agent.handler;
+    serveAgent = agent;
   }
 
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
@@ -213,6 +217,9 @@ export async function runGateway(flags: GatewayFlags): Promise<GatewayHandle> {
   const address = server.address();
   const actualPort = typeof address === "object" && address ? address.port : port;
   const actualBase = `http://${host === "0.0.0.0" ? "localhost" : host}:${actualPort}`;
+  // The gateway holds a graph but is not the site: discovery/manifest/SSE must
+  // advertise this surface, not the crawled origin (BUG-05).
+  serveAgent?.setServeOrigin(actualBase);
   printBanner(name, actualBase, refreshTimer ? [`  refresh      every ${refreshHours}h (patches the live graph)`] : []);
 
   return {

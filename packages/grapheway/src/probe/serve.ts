@@ -76,8 +76,10 @@ function makeSearch(pages: () => PageKnowledge[]) {
 /**
  * Build the graph-holding agent for a probed site — no HTTP server.
  * Pages are converted to markdown live (cached crawl first, fetch fallback).
+ * `serveOrigin` is the origin this agent will be reachable at (set by
+ * `serveProbed` once the port is known); it does not change the site identity.
  */
-export function createProbeAgent(origin: string, result: ProbeResult): ProbeAgent {
+export function createProbeAgent(origin: string, result: ProbeResult, serveOrigin?: string): ProbeAgent {
   const root = trimTrailingSlashes(origin);
   // Mutable crawl state: refreshed in place so getPageMarkdown/search see
   // the newest crawl without rebuilding the agent.
@@ -97,6 +99,7 @@ export function createProbeAgent(origin: string, result: ProbeResult): ProbeAgen
 
   const agent = createGrapheway(current.config, {
     graph: { builder: () => current.graph },
+    ...(serveOrigin ? { serveOrigin } : {}),
     getPageMarkdown: async (path: string) => {
       const normalized = toPath(path);
       const cached = byPath.get(normalized);
@@ -148,9 +151,15 @@ export async function serveProbed(
     })();
 
   const probe = await result;
-  const holder = createProbeAgent(origin, probe);
 
+  // The agent is created after `listen` so the serving origin is the real
+  // port (which may be 0/ephemeral). Requests wait on `ready`.
+  let resolveHolder: (holder: ProbeAgent) => void = () => {};
+  const ready = new Promise<ProbeAgent>((resolve) => {
+    resolveHolder = resolve;
+  });
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
+    const holder = await ready;
     await toNodeHandler(holder.agent.handler)(req, res);
   });
 
@@ -161,6 +170,8 @@ export async function serveProbed(
   });
   const address = server.address();
   const actualPort = typeof address === "object" && address ? address.port : port;
+  const holder = createProbeAgent(origin, probe, `http://localhost:${actualPort}`);
+  resolveHolder(holder);
 
   return {
     origin,
