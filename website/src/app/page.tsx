@@ -1,32 +1,60 @@
-import { Hero } from "@/components/Hero";
-import { Playground } from "@/components/Playground";
-import { AgentSetup } from "@/components/AgentSetup";
-import { FeatureBento } from "@/components/FeatureBento";
-import { Benchmarks } from "@/components/Benchmarks";
-import { LiveIndex } from "@/components/LiveIndex";
-import { Architecture } from "@/components/Architecture";
-import { Support } from "@/components/Support";
+import "./landing.css";
+import { Instrument_Sans, Instrument_Serif, JetBrains_Mono } from "next/font/google";
+import { Agents } from "@/components/landing/Agents";
+import { Clients } from "@/components/landing/Clients";
+import { Close } from "@/components/landing/Close";
+import { Demo } from "@/components/landing/Demo";
+import { Hero } from "@/components/landing/Hero";
+import { LandingFooter } from "@/components/landing/LandingFooter";
+import { LandingNav } from "@/components/landing/LandingNav";
+import { Shift } from "@/components/landing/Shift";
+import { Surface } from "@/components/landing/Surface";
+
+const instrumentSans = Instrument_Sans({
+  weight: ["400", "500", "600"],
+  subsets: ["latin"],
+  variable: "--font-landing",
+  display: "swap",
+});
+
+const instrumentSerif = Instrument_Serif({
+  weight: "400",
+  style: ["normal", "italic"],
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const jetBrainsMono = JetBrains_Mono({
+  weight: ["400", "500"],
+  subsets: ["latin"],
+  variable: "--font-code",
+  display: "swap",
+});
 
 /**
- * Section order follows the reader's question order, not the org chart:
- *   Hero       What is it, how do I run it
- *   Playground What happens when I run it (real output)
- *   Features   What it does
- *   Benchmarks Why pick this one (only if you have real numbers)
- *   Source     How it works inside, how to contribute
- *   Support    The ask: star, share, sponsor
+ * The landing surface is its own night edition. Subpages keep the reader's
+ * theme; this page is a fixed art direction.
+ *
+ * Reader order: what it is, why it matters, how it runs, what is inside,
+ * how to hand it to an agent, then the one action.
  */
 export default function LandingPage() {
   return (
-    <>
-      <Hero />
-      <Playground />
-      <AgentSetup />
-      <FeatureBento />
-      <Benchmarks />
-      <LiveIndex />
-      <Architecture />
-      <Support />
-    </>
+    <div
+      className={`${instrumentSans.variable} ${instrumentSerif.variable} ${jetBrainsMono.variable} gw-page`}
+    >
+      <LandingNav />
+      <main id="main" tabIndex={-1}>
+        <Hero />
+        <Clients />
+        <Shift />
+        <Demo />
+        <Surface />
+        <Agents />
+        <Close />
+      </main>
+      <LandingFooter />
+    </div>
   );
 }
