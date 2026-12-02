@@ -29,7 +29,6 @@ export const navLinks = [
 ];
 
 export const hero = {
-  kicker: "An open protocol for sites agents can read",
   titleLead: "Every website,",
   titleAccent: "an open door",
   lede:
@@ -38,12 +37,7 @@ export const hero = {
   commandLabel: "Start here",
   commandHint:
     "Detects your framework, writes one config, and mounts the surface.",
-  secondary: { label: "See a real probe", href: "#how" },
-  proof: [
-    { value: "0", label: "runtime dependencies" },
-    { value: "170", label: "tests passing" },
-    { value: site.license, label: "open source" },
-  ],
+  secondary: { label: "See it work", href: "#how" },
 };
 
 export const graph = {
@@ -86,6 +80,7 @@ export const console = {
   graphMeta: "4 graph operations",
   initHead: "Init",
   initMeta: "next.js",
+  initAfter: "Then run npx grapheway audit https://your-site.com",
   init: `$ npx grapheway init
 
   ✓ grapheway.config.ts
@@ -99,24 +94,40 @@ export const console = {
 };
 
 export const shift = {
-  kicker: "The problem",
+  kicker: "What changes",
   titleLead: "Scraping guesses.",
   titleAccent: "A graph cites.",
   lede:
     "An assistant that needs an answer still downloads the HTML, strips the markup, guesses what matters, and repeats for every page. Your site already knows its own structure. Grapheway lets it say so.",
-  compare: [
-    { old: "Downloads the HTML", next: "Asks for the graph" },
-    { old: "Strips the markup", next: "Reads typed nodes and edges" },
-    { old: "Guesses what matters", next: "Cites the path and the snapshot" },
-    { old: "Repeats for every page", next: "Crawls again on demand" },
+  trio: [
+    {
+      title: "Agents ask.",
+      text:
+        "No prompt engineering and no scraping. The agent finds your card and asks the graph in its own words.",
+      art: "ask",
+    },
+    {
+      title: "The graph answers.",
+      text:
+        "Typed nodes and edges. The agent walks pages, sections and actions instead of guessing at markup.",
+      art: "graph",
+    },
+    {
+      title: "The answer cites.",
+      text:
+        "The route and the snapshot travel with the answer, so a human can check the source in seconds.",
+      art: "cite",
+    },
+  ],
+  cta: { label: "See a real probe", href: "#run" },
+  receipt: [
+    "The readiness index",
+    "30 sites audited",
+    "Average 28 out of 100",
+    "None scored B",
   ],
   index: {
-    label: "The readiness index",
-    value: "28",
-    suffix: "/100",
-    text:
-      "Average score across 30 documentation sites, audited November 2026. None scored B or better.",
-    cta: "Open the index",
+    label: "Open the index",
     href: "/readiness",
   },
 };

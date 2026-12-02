@@ -5,6 +5,7 @@ import { Clients } from "@/components/landing/Clients";
 import { Close } from "@/components/landing/Close";
 import { Demo } from "@/components/landing/Demo";
 import { Hero } from "@/components/landing/Hero";
+import { AgentConsole } from "@/components/landing/AgentConsole";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNav } from "@/components/landing/LandingNav";
 import { Shift } from "@/components/landing/Shift";
@@ -49,6 +50,11 @@ export default function LandingPage() {
         <Hero />
         <Clients />
         <Shift />
+        <section id="how" className="gw-section gw-how">
+          <div className="gw-wrap">
+            <AgentConsole />
+          </div>
+        </section>
         <Demo />
         <Surface />
         <Agents />

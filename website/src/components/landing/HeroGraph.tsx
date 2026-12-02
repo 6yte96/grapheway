@@ -10,7 +10,7 @@ type IconName =
   | "terminal"
   | "bolt";
 
-function NodeIcon({ name }: { name: IconName }) {
+export function NodeIcon({ name }: { name: IconName }) {
   const common = {
     width: 16,
     height: 16,
@@ -204,7 +204,6 @@ export function HeroGraph() {
             <NodeIcon name={node.icon as IconName} />
           </span>
           <span className="gw-hg__node-name">{node.label}</span>
-          <span className="gw-hg__node-sub">{node.type}</span>
         </span>
       ))}
 

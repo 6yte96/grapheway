@@ -115,14 +115,16 @@ export function LandingNav() {
 
       <header className={`gw-nav ${scrolled ? "is-scrolled" : ""}`}>
         <div className="gw-wrap gw-nav__inner">
-          <Link href="/" className="gw-brand">
-            <Mark size={24} />
-            <span className="gw-brand__name">grapheway</span>
-            <span className="gw-brand__beta">beta</span>
-            <span className="gw-sr-only"> home</span>
-          </Link>
+          <div className="gw-pill gw-pill--brand">
+            <Link href="/" className="gw-brand">
+              <Mark size={22} />
+              <span className="gw-brand__name">grapheway</span>
+              <span className="gw-brand__beta">beta</span>
+              <span className="gw-sr-only"> home</span>
+            </Link>
+          </div>
 
-          <nav className="gw-nav__links" aria-label="Primary">
+          <nav className="gw-pill gw-pill--links" aria-label="Primary">
             {navLinks.map((link) =>
               link.href.startsWith("/") ? (
                 <Link key={link.href} href={link.href} className="gw-nav__link">
@@ -136,7 +138,7 @@ export function LandingNav() {
             )}
           </nav>
 
-          <div className="gw-nav__actions">
+          <div className="gw-pill gw-pill--actions">
             <a
               className="gw-nav__github"
               href={site.github}

@@ -1,6 +1,7 @@
 import { AgentConsole } from "./AgentConsole";
 import { CommandBox } from "./CommandBox";
-import { hero, site } from "./content";
+import { HeroArtifacts } from "./Artifacts";
+import { hero } from "./content";
 
 function ArrowDown() {
   return (
@@ -20,15 +21,10 @@ export function Hero() {
   return (
     <section className="gw-hero">
       <div className="gw-wrap">
+        <HeroArtifacts />
+
         <div className="gw-hero__copy">
-          <div className="gw-hero__eyebrow">
-            <span className="gw-status">
-              <span className="gw-status__dot" aria-hidden="true" />
-              {site.status}
-            </span>
-            <span className="gw-hero__version">{site.version}</span>
-            <span className="gw-hero__kicker">{hero.kicker}</span>
-          </div>
+          <p className="gw-hero__eyebrow">Open protocol / public beta</p>
 
           <h1 className="gw-hero__title">
             <span className="gw-hero__line">{hero.titleLead}</span>{" "}
@@ -61,20 +57,7 @@ export function Hero() {
               {hero.secondary.label}
               <ArrowDown />
             </a>
-            <span className="gw-hero__links-rule" aria-hidden="true" />
-            <a className="gw-textlink" href="#agents">
-              Or hand it to your agent
-            </a>
           </div>
-
-          <ul className="gw-proof" aria-label="Project facts">
-            {hero.proof.map((item) => (
-              <li key={item.label}>
-                <strong>{item.value}</strong>
-                <span>{item.label}</span>
-              </li>
-            ))}
-          </ul>
         </div>
 
         <AgentConsole />
