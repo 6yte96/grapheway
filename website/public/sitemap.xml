@@ -1,241 +1,241 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://6yte96.github.io/grapheway/</loc>
+    <loc>https://grapheway.6yte96.me/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/docs/</loc>
+    <loc>https://grapheway.6yte96.me/docs/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/setup/</loc>
+    <loc>https://grapheway.6yte96.me/setup/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/adopters/</loc>
+    <loc>https://grapheway.6yte96.me/adopters/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/releases/</loc>
+    <loc>https://grapheway.6yte96.me/releases/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/blog/</loc>
+    <loc>https://grapheway.6yte96.me/blog/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/blog/ai-agent-readiness-checklist/</loc>
+    <loc>https://grapheway.6yte96.me/blog/ai-agent-readiness-checklist/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/blog/website-mcp-server/</loc>
+    <loc>https://grapheway.6yte96.me/blog/website-mcp-server/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/blog/llms-txt-live-graph/</loc>
+    <loc>https://grapheway.6yte96.me/blog/llms-txt-live-graph/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/prisma-io/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/prisma-io/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/docs-stripe-com/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/docs-stripe-com/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/supabase-com/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/supabase-com/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/twilio-com/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/twilio-com/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/vercel-com/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/vercel-com/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/docs-docker-com/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/docs-docker-com/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/docs-anthropic-com/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/docs-anthropic-com/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/expressjs-com/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/expressjs-com/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/docs-github-com/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/docs-github-com/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/platform-openai-com/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/platform-openai-com/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/react-dev/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/react-dev/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/docs-aws-amazon-com/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/docs-aws-amazon-com/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/mongodb-com/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/mongodb-com/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/nextjs-org/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/nextjs-org/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/developer-mozilla-org/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/developer-mozilla-org/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/learn-microsoft-com/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/learn-microsoft-com/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/docs-python-org/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/docs-python-org/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/redis-io/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/redis-io/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/docusaurus-io/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/docusaurus-io/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/shopify-dev/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/shopify-dev/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/svelte-dev/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/svelte-dev/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/cloud-google-com/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/cloud-google-com/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/docs-astro-build/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/docs-astro-build/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/kubernetes-io/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/kubernetes-io/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/tailwindcss-com/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/tailwindcss-com/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/vitejs-dev/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/vitejs-dev/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/wordpress-org/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/wordpress-org/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/nodejs-org/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/nodejs-org/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/postgresql-org/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/postgresql-org/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://6yte96.github.io/grapheway/readiness/playwright-dev/</loc>
+    <loc>https://grapheway.6yte96.me/readiness/playwright-dev/</loc>
     <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>

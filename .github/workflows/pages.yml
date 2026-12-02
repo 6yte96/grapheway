@@ -41,6 +41,23 @@ jobs:
       - name: Build static export
         run: bun run build
         working-directory: ./website
+        env:
+          # The custom domain serves the export at the root, not /grapheway.
+          NEXT_PUBLIC_BASE_PATH: ""
+
+      - name: Verify custom-domain export
+        working-directory: ./website
+        run: |
+          set -euo pipefail
+          test -f out/index.html
+          test -f out/CNAME
+          test "$(cat out/CNAME)" = "grapheway.6yte96.me"
+          if grep -Rqs '"/grapheway/_next' out; then
+            echo "::error::Export still references the /grapheway asset prefix"
+            exit 1
+          fi
+          grep -q 'https://grapheway.6yte96.me' out/sitemap.xml
+          echo "custom-domain export OK"
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

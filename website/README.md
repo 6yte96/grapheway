@@ -2,7 +2,7 @@
 
 Static site for Grapheway, built on the [Broadsheet editorial template](https://github.com/6yte96/minimalism) (Next.js 15 App Router + Paper & Ink design system).
 
-**Live at:** `https://6yte96.github.io/grapheway/`
+**Live at:** `https://grapheway.6yte96.me/`
 
 ## Content sources (all real, v0.2.3 Beta)
 
