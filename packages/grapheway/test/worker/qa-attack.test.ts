@@ -200,15 +200,8 @@ describe("QA: single-flight with an async store", () => {
     const original = globalThis.fetch;
     try {
       let now = START;
-      const slow = {
-        get: (key: string, t: number) => new Promise((r) => setTimeout(() => r(createGet(key, t)), 5)),
-        set: (key: string, value: unknown, expiresAt: number, t: number) =>
-          new Promise((r) => setTimeout(() => r(createSet(key, value, expiresAt, t)), 5)),
-        delete: (key: string) => new Promise((r) => setTimeout(() => r(map.delete(key)), 5)),
-        incr: (key: string, amount: number, t: number, expiresAt: number) =>
-          new Promise((r) => setTimeout(() => r(createIncr(key, amount, t, expiresAt)), 5)),
-      } as unknown as DemoStore; // promises are accepted by the core at runtime; the interface still says sync (P3 wart)
       const map = new Map<string, { value: unknown; expiresAt: number }>();
+      const wait = () => new Promise<void>((resolve) => setTimeout(resolve, 5));
       const createGet = (key: string, t: number): unknown => {
         const e = map.get(key);
         if (!e) return undefined;
@@ -232,6 +225,26 @@ describe("QA: single-flight with an async store", () => {
         e.value = next;
         return next;
       };
+      // A fully asynchronous store with no cast: DemoStore must accept promises
+      // and the core must await them (BUG-21).
+      const slow: DemoStore = {
+        get: async (key, t) => {
+          await wait();
+          return createGet(key, t);
+        },
+        set: async (key, value, expiresAt, t) => {
+          await wait();
+          createSet(key, value, expiresAt, t);
+        },
+        delete: async (key) => {
+          await wait();
+          map.delete(key);
+        },
+        incr: async (key, amount, t, expiresAt) => {
+          await wait();
+          return createIncr(key, amount, t, expiresAt);
+        },
+      };
       const demo = createHostedDemo({
         name: "qa-host",
         origin: "https://demo.example",
@@ -243,9 +256,8 @@ describe("QA: single-flight with an async store", () => {
         Array.from({ length: 10 }, () => demo.fetch(request("/graph/v1?url=https://site.example"))),
       );
       for (const res of results) expect(res.status).toBe(200);
-      // One crawl: robots.txt is fetched exactly once per crawl, so the crawl
-      // count (not the page count, which carries the duplicate-root wart) is
-      // the single-flight signal.
+      // One crawl: robots.txt is fetched exactly once per crawl, so its count
+      // is the single-flight signal.
       const crawlCount = stub.calls.filter((href) => new URL(href).pathname === "/robots.txt").length;
       expect(crawlCount).toBe(1);
     } finally {
