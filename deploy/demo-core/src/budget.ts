@@ -111,11 +111,16 @@ export async function reserveCrawl(
       throw new DemoUnavailableError("daily crawl budget exhausted", day.retryAfter);
     }
 
-    const isolate = Number(
-      await call(() => store.incr(`budget:isolate:${day.key}`, 1, now, day.resetAt)),
-    );
-    if (isolate > budget.isolateCrawls) {
-      throw new DemoUnavailableError("per-isolate crawl cap reached", day.retryAfter);
+    // The isolate cap is the Free-plan backstop for an in-process counter. A
+    // shared store already bounds the whole host with `dailyCrawls`, so the
+    // cap would only make the shared budget unreachable.
+    if (!store.shared) {
+      const isolate = Number(
+        await call(() => store.incr(`budget:isolate:${day.key}`, 1, now, day.resetAt)),
+      );
+      if (isolate > budget.isolateCrawls) {
+        throw new DemoUnavailableError("per-isolate crawl cap reached", day.retryAfter);
+      }
     }
   } catch (err) {
     // The crawl is refused after the pages were reserved: return them.

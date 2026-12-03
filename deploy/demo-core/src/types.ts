@@ -27,6 +27,12 @@ export type MaybePromise<T> = T | Promise<T>;
  * global clock.
  */
 export interface DemoStore {
+  /**
+   * True for a store shared by every instance (KV/Upstash). The daily budget
+   * then bounds the whole host, so the per-isolate crawl cap is not applied;
+   * with the default in-process store it stays per instance.
+   */
+  readonly shared?: boolean;
   /** Read a value; undefined when absent or expired at `now`. */
   get(key: string, now: number): MaybePromise<unknown>;
   /** Store a value that expires at `expiresAt` (epoch ms). */
