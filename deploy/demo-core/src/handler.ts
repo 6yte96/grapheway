@@ -34,8 +34,8 @@ import {
   adjustPages,
   consumeRate,
   dayWindow,
-  DEFAULT_BUDGET,
   reserveCrawl,
+  resolveBudget,
   type ResolvedBudget,
   type StoreCall,
 } from "./budget.ts";
@@ -181,7 +181,7 @@ function discoveryFor(origin: string) {
 
 /** Create the hosted demo for one adapter. */
 export function createHostedDemo(adapter: DemoAdapter): HostedDemo {
-  const budget: ResolvedBudget = { ...DEFAULT_BUDGET, ...adapter.budget };
+  const budget: ResolvedBudget = resolveBudget(adapter.budget);
   const clock = adapter.clock ?? (() => Date.now());
   const store: DemoStore = adapter.store ?? createMemoryStore(budget.rateEntries);
   const origin = trimTrailingSlashes(adapter.origin);

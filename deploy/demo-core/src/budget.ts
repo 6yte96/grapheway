@@ -37,6 +37,25 @@ export const DEFAULT_BUDGET: ResolvedBudget = Object.freeze({
 /** A guarded store call: converts any store throw into a 503. */
 export type StoreCall = <T>(work: () => T | Promise<T>) => Promise<T>;
 
+/**
+ * Merge host overrides onto the defaults, ignoring anything that is not a
+ * positive finite number.
+ *
+ * An undefined, NaN or negative override must never disable a cap: a host that
+ * forwards an unset env var would otherwise turn `pagesPerCrawl` into NaN and
+ * fail open. Invalid values fall back to the default, which is fail-closed.
+ */
+export function resolveBudget(overrides: DemoBudget = {}): ResolvedBudget {
+  const resolved: ResolvedBudget = { ...DEFAULT_BUDGET };
+  for (const key of Object.keys(DEFAULT_BUDGET) as Array<keyof DemoBudget>) {
+    const value = overrides[key];
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+      resolved[key] = Math.floor(value);
+    }
+  }
+  return resolved;
+}
+
 /** The UTC day window and the seconds until it resets. */
 export function dayWindow(now: number): { key: string; resetAt: number; retryAfter: number } {
   const date = new Date(now);

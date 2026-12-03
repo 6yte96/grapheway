@@ -63,3 +63,22 @@ describe("the demo core is host-neutral", () => {
     expect(entry.split("\n").length).toBeLessThanOrEqual(40);
   });
 });
+
+describe("budget overrides", () => {
+  test("a bad or missing override falls back to the safe default", async () => {
+    const { resolveBudget, DEFAULT_BUDGET } = await import("../../../../deploy/demo-core/src/index.ts");
+    const resolved = resolveBudget({
+      dailyCrawls: Number.NaN,
+      dailyPages: -1,
+      isolateCrawls: undefined,
+      pagesPerCrawl: 0,
+      crawlDeadlineMs: Number.POSITIVE_INFINITY,
+    });
+    expect(resolved).toEqual(DEFAULT_BUDGET);
+    expect(resolveBudget({ dailyCrawls: 12, pagesPerCrawl: 4 })).toEqual({
+      ...DEFAULT_BUDGET,
+      dailyCrawls: 12,
+      pagesPerCrawl: 4,
+    });
+  });
+});

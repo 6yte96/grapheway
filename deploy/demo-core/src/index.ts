@@ -6,7 +6,14 @@
  */
 
 export { createHostedDemo, demoCacheKey, demoNegativeKey } from "./handler.ts";
-export { adjustPages, consumeRate, dayWindow, DEFAULT_BUDGET, reserveCrawl } from "./budget.ts";
+export {
+  adjustPages,
+  consumeRate,
+  dayWindow,
+  DEFAULT_BUDGET,
+  reserveCrawl,
+  resolveBudget,
+} from "./budget.ts";
 export type { ResolvedBudget, StoreCall } from "./budget.ts";
 export { DemoUnavailableError, EmptyProbeError } from "./errors.ts";
 export { isSafeUrl } from "./ssrf.ts";
