@@ -47,6 +47,7 @@ describe("isPrivateHost", () => {
   test("strips a trailing dot before the private-name checks (BUG-23)", () => {
     for (const host of [
       "localhost.",
+      "localhost..",
       "metadata.google.internal.",
       "metadata.google.",
       "app.local.",

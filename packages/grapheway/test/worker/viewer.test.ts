@@ -140,6 +140,7 @@ describe("/graph — the human viewer", () => {
         "http://169.254.169.254/latest/meta-data",
         // BUG-23: a fully-qualified trailing dot must not bypass the guard.
         "http://localhost./",
+        "http://localhost..",
         "http://localhost.:4599/",
         "http://metadata.google.internal./",
         "http://metadata.google./",

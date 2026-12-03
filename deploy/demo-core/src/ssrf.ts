@@ -18,7 +18,7 @@ import { isPrivateHost } from "../../../packages/grapheway/src/core/index.ts";
 export function bareHost(raw: string): string {
   const host = raw.trim().toLowerCase();
   const unbracketed = host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
-  return unbracketed.replace(/\.$/, "");
+  return unbracketed.replace(/\.+$/, "");
 }
 
 /** True when the URL is http(s), credential-free and not a private literal. */
