@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  * GRAPHEWAY LANDING PAGE CONFIGURATION
- * All content verified against the repository (v0.3.2).
+ * All content verified against the repository (v0.3.0).
  * See CONTENT_RULES.md: no dummy data, human phrasing, no chrome.
  * ============================================================================
  */
@@ -118,7 +118,7 @@ export interface ProjectConfig {
 
 export const PROJECT_CONFIG: ProjectConfig = {
   meta: {
-    title: "Grapheway: every website, an open door for AI agents",
+    title: "Grapheway. Every website, an open door for AI agents.",
     description:
       "Turn any website into a live, typed knowledge graph and MCP server. Agents search it, read it, and act on it. Zero dependencies, no account, no API key.",
     keywords: [
@@ -135,7 +135,7 @@ export const PROJECT_CONFIG: ProjectConfig = {
     ],
     url: "https://grapheway.6yte96.me/",
     author: "6yte96",
-    version: "v0.3.2 (Beta)",
+    version: "v0.3.0 (Beta)",
   },
   brand: {
     name: "grapheway",
@@ -152,7 +152,7 @@ export const PROJECT_CONFIG: ProjectConfig = {
     { id: "architecture", label: "Source" },
   ],
   hero: {
-    issueBadge: "v0.3.2",
+    issueBadge: "v0.3.0",
     titleLines: {
       before: "Agents Stop",
       highlight: "Scraping",
@@ -184,21 +184,20 @@ export const PROJECT_CONFIG: ProjectConfig = {
       "Click the prompt to copy it into Claude, Cursor, Codex or any coding agent. It inspects your project, mounts grapheway, verifies the endpoints and reports back.",
     prompt: `Set up grapheway for this website. Use the environment and tools available to you.
 
-1. Inspect the project and detect the framework: Next.js, Express, Hono, plain Node, or a static host.
-2. Run:
+1. Inspect the project and detect the framework. Next.js, Express, Hono, plain Node, or a static host.
+2. Run this command.
    npx -y grapheway@latest init
-   If npx is unavailable, use:
+   If npx is unavailable, use one of these.
    npm exec --yes --package=grapheway@latest -- grapheway init
    bunx grapheway@latest init
    or install the package locally.
-3. If the framework is unsupported, run:
+3. If the framework is unsupported, run this command and follow the printed steps.
    npx -y grapheway@latest init --url <site URL>
-   and follow the printed steps.
-4. Start the app and verify:
+4. Start the app and verify these paths.
    /.well-known/agent
    /graph/v1
    /mcp
-5. Run the audit on the app URL and fix failed checks:
+5. Run the audit on the app URL and fix failed checks.
    npx -y grapheway@latest audit <app URL>
 6. Report the files you changed, the audit score, and the exact MCP URL.
 
@@ -224,7 +223,7 @@ Use your own judgment for the environment and the project's existing conventions
   },
   telemetry: {
     label: "Registry Facts",
-    updatedText: "Verified against packages/grapheway, v0.3.2",
+    updatedText: "Verified against packages/grapheway, v0.3.0",
     stats: [
       { number: "0", label: "Runtime Dependencies" },
       { number: "14", label: "Agent Routes" },
@@ -548,7 +547,7 @@ server.listen(3000);`,
   support: {
     heading: "Keep the Gateway Open",
     text: "Grapheway is GPL-3.0 and built in the open, with a white paper and a public changelog. If your agents stopped scraping today, star the repo or pass it to another web team.",
-    license: "GPL-3.0",
+    license: "GPLv3",
     year: "2026",
     starLabel: "Star on GitHub",
     sponsorLabel: "Sponsor",

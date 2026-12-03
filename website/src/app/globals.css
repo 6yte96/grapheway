@@ -6657,11 +6657,11 @@ div[id].projects-section {
   }
 }
 
-/* 2. Keyboard focus ring in broadsheet ink. */
+/* 2. Keyboard focus ring in the night accent. */
 :focus-visible {
-  outline: 2px solid var(--ink) !important;
+  outline: 2px solid var(--gw-accent, #c9f75a) !important;
   outline-offset: 3px;
-  border-radius: 0;
+  border-radius: 3px;
 }
 
 .editorial-sort-btn:focus-visible,

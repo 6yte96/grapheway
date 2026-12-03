@@ -2,6 +2,7 @@ import Link from "next/link";
 import articles from "@/data/articles.json";
 import { PROJECT_CONFIG } from "@/config";
 import { canonical, pageMetadata } from "@/lib/seo";
+import { ArrowUpRight } from "@/components/sub/Arrow";
 
 export const metadata = pageMetadata({
   title: `Writing | ${PROJECT_CONFIG.brand.name}`,
@@ -25,63 +26,85 @@ const blogLd = {
   })),
 };
 
+const formatDate = (value: string) =>
+  new Date(value).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+
 export default function BlogIndex() {
   return (
-    <section className="projects-section" style={{ paddingTop: "2rem" }}>
-      <h1 className="sr-only">Grapheway writing</h1>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(blogLd) }}
-      />
+    <section className="gw-sub">
+      <div className="gw-wrap">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(blogLd) }}
+        />
 
-      <div className="section-header">
-        <div className="section-header-left">
-          <p className="readiness-eyebrow">WRITING</p>
-          <h2 className="section-title">Notes on the agent-native web</h2>
-          <p className="section-description">
+        <header className="gw-sub__hero">
+          <span className="gw-kicker">Writing</span>
+          <h1 className="gw-sub__title">
+            Notes on the <em>agentic</em> web
+          </h1>
+          <p className="gw-sub__lede">
             Practical guides for making a website readable and useful to AI
             agents. No hype, no fake numbers.
           </p>
-        </div>
-      </div>
+        </header>
 
-      <div className="blog-list">
-        {articles.map((article) => (
-          <Link key={article.slug} href={`/blog/${article.slug}`} className="blog-card">
-            <div className="blog-card-meta">
-              <span>{article.date}</span>
-              <span>{article.readingTime}</span>
-            </div>
-            <h2>{article.title}</h2>
-            <p>{article.description}</p>
-            <div className="blog-card-footer">
-              <div className="blog-tags">
-                {article.tags.map((tag) => (
-                  <span key={tag}>{tag}</span>
-                ))}
+        <div className="gw-list">
+          {articles.map((article) => (
+            <Link
+              key={article.slug}
+              href={`/blog/${article.slug}`}
+              className="gw-list__row"
+            >
+              <div className="gw-list__meta">
+                <span>{formatDate(article.date)}</span>
+                <span>{article.readingTime}</span>
               </div>
-              <span className="readiness-link">Read article</span>
-            </div>
-          </Link>
-        ))}
-      </div>
-
-      <div className="readiness-cta">
-        <div>
-          <strong>Want the setup instead of the theory?</strong>
-          <p>
-            Copy the agent prompt or run the quickstart. Both are on the docs
-            page.
-          </p>
+              <div>
+                <h2 className="gw-list__title">{article.title}</h2>
+                <p className="gw-list__desc">{article.description}</p>
+                <div className="gw-list__foot">
+                  {article.tags.map((tag) => (
+                    <span key={tag} className="gw-tag">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <span className="gw-list__arrow">
+                <ArrowUpRight size={15} />
+              </span>
+            </Link>
+          ))}
         </div>
-        <div className="readiness-commands">
-          <code>npx -y grapheway@latest init</code>
-          <Link href="/setup" className="readiness-link">
-            Agent setup
-          </Link>
-          <Link href="/docs" className="readiness-link">
-            Docs
-          </Link>
+
+        <div className="gw-cta">
+          <div>
+            <h2>Want the setup instead of the theory?</h2>
+            <p>
+              Copy the agent prompt or run the quickstart. Both are on the docs
+              page.
+            </p>
+          </div>
+          <div className="gw-cta__side">
+            <div className="gw-cta__commands">
+              <code>npx -y grapheway@latest init</code>
+            </div>
+            <div className="gw-cta__links">
+              <Link href="/setup" className="gw-textlink">
+                Agent setup
+                <ArrowUpRight />
+              </Link>
+              <Link href="/docs" className="gw-textlink">
+                Docs
+                <ArrowUpRight />
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
     </section>

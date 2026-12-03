@@ -5,7 +5,7 @@ import { footer, site } from "./content";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "/grapheway";
 
-export function LandingFooter() {
+export function LandingFooter({ home = true }: { home?: boolean }) {
   const year = new Date().getFullYear();
 
   return (
@@ -40,6 +40,10 @@ export function LandingFooter() {
                         >
                           {link.label}
                         </a>
+                      </li>
+                    ) : !home && link.href.startsWith("#") ? (
+                      <li key={link.href}>
+                        <a href={`${basePath}/${link.href}`}>{link.label}</a>
                       </li>
                     ) : (
                       <li key={link.href}>

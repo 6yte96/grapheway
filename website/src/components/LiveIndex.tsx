@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PROJECT_CONFIG } from "@/config";
+import { ArrowUpRight } from "./sub/Arrow";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "/grapheway";
 
@@ -37,9 +38,9 @@ interface Live {
 }
 
 const format = (value: number | null): string =>
-  value === null ? "—" : new Intl.NumberFormat("en-US").format(value);
+  value === null ? "n/a" : new Intl.NumberFormat("en-US").format(value);
 
-export function LiveIndex({ full = false }: { full?: boolean }) {
+export function LiveIndex() {
   const { liveIndex } = PROJECT_CONFIG;
   const [data, setData] = useState<IndexData>({});
   const [live, setLive] = useState<Live>({
@@ -49,11 +50,16 @@ export function LiveIndex({ full = false }: { full?: boolean }) {
     updatedAt: null,
   });
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
 
     async function load() {
+      setLoading(true);
+      setFailed(false);
+
       const [index, github, npm] = await Promise.allSettled([
         fetch(`${BASE}/adopters.json`, { cache: "no-store" }).then((r) =>
           r.ok ? r.json() : Promise.reject(new Error("index")),
@@ -83,9 +89,13 @@ export function LiveIndex({ full = false }: { full?: boolean }) {
       setLive({
         stars: Number.isFinite(stars) ? stars : null,
         downloads: Number.isFinite(downloads) ? downloads : null,
-        indexed: typeof idx.total === "number" ? idx.total : idx.sites?.length ?? null,
+        indexed:
+          typeof idx.total === "number"
+            ? idx.total
+            : (idx.sites?.length ?? null),
         updatedAt: idx.updatedAt ?? null,
       });
+      setFailed(index.status === "rejected");
       setLoading(false);
     }
 
@@ -93,10 +103,9 @@ export function LiveIndex({ full = false }: { full?: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const sites = data.sites ?? [];
-  const shown = full ? sites : sites.slice(0, 6);
   const updated = live.updatedAt
     ? new Date(live.updatedAt).toLocaleDateString("en-US", {
         month: "short",
@@ -106,108 +115,123 @@ export function LiveIndex({ full = false }: { full?: boolean }) {
     : null;
 
   return (
-    <section id="index" className="projects-section" style={{ paddingTop: "1rem" }}>
-      <div className="section-header">
-        <div className="section-header-left">
-          <h2 className="section-title">{liveIndex.title}</h2>
-          <p className="section-description">{liveIndex.subtitle}</p>
-        </div>
-        <span className="index-live-pill">
-          <span className="index-live-dot" aria-hidden="true" />
-          LIVE
-        </span>
-      </div>
-
-      <div className="live-index-grid">
-        <div className="live-index-stat">
-          <span className="live-index-label">INDEXED SITES</span>
-          <strong className="live-index-value">{format(live.indexed)}</strong>
-          <span className="live-index-note">
-            {data.verified ? `${data.verified} verified by public agent card` : "self-submitted"}
+    <div>
+      <div className="gw-sub__stats">
+        <div className="gw-sub__stat">
+          <span className="gw-sub__stat-label">Indexed sites</span>
+          <strong className="gw-sub__stat-value">
+            {loading ? "..." : format(live.indexed)}
+          </strong>
+          <span className="gw-sub__stat-note">
+            {data.verified
+              ? `${data.verified} verified by a public agent card`
+              : "self submitted"}
           </span>
         </div>
-        <div className="live-index-stat">
-          <span className="live-index-label">GITHUB STARS</span>
-          <strong className="live-index-value">{format(live.stars)}</strong>
-          <span className="live-index-note">live from the GitHub API</span>
+        <div className="gw-sub__stat">
+          <span className="gw-sub__stat-label">GitHub stars</span>
+          <strong className="gw-sub__stat-value">
+            {loading ? "..." : format(live.stars)}
+          </strong>
+          <span className="gw-sub__stat-note">live from the GitHub API</span>
         </div>
-        <div className="live-index-stat">
-          <span className="live-index-label">NPM DOWNLOADS / MONTH</span>
-          <strong className="live-index-value">{format(live.downloads)}</strong>
-          <span className="live-index-note">live from the npm registry</span>
+        <div className="gw-sub__stat">
+          <span className="gw-sub__stat-label">npm downloads / month</span>
+          <strong className="gw-sub__stat-value">
+            {loading ? "..." : format(live.downloads)}
+          </strong>
+          <span className="gw-sub__stat-note">live from the npm registry</span>
         </div>
       </div>
 
-      <div className="live-index-list">
+      <noscript>
+        <p className="gw-noscript">
+          Live counts need JavaScript. Read{" "}
+          <a href={`${BASE}/adopters.json`}>adopters.json</a> for the raw index.
+        </p>
+      </noscript>
+
+      <div className="gw-live__list" aria-busy={loading}>
         {loading ? (
-          <div className="live-index-empty">reading the index…</div>
-        ) : shown.length === 0 ? (
-          <div className="live-index-empty">{liveIndex.empty}</div>
+          <div className="gw-live__empty" role="status">
+            Reading the live index
+          </div>
+        ) : failed && sites.length === 0 ? (
+          <div className="gw-live__empty" role="alert">
+            The live index could not be read right now.{" "}
+            <button
+              type="button"
+              className="gw-textlink"
+              onClick={() => setAttempt((value) => value + 1)}
+            >
+              Try again
+            </button>{" "}
+            or read{" "}
+            <a href={`${BASE}/adopters.json`}>adopters.json</a> directly.
+          </div>
+        ) : sites.length === 0 ? (
+          <div className="gw-live__empty">{liveIndex.empty}</div>
         ) : (
-          shown.map((site) => (
+          sites.map((site) => (
             <a
               key={`${site.name}-${site.url}`}
               href={site.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="live-index-row"
+              className="gw-live__row"
             >
-              <span className="live-index-site">
+              <span className="gw-live__site">
                 <strong>{site.name}</strong>
                 {site.note ? <span>{site.note}</span> : null}
               </span>
-              <span className="live-index-tags">
-                {site.surface ? (
-                  <span className="live-index-tag">{site.surface}</span>
-                ) : null}
+              <span className="gw-live__tags">
+                {site.surface ? <span>{site.surface}</span> : null}
                 <span
-                  className={`live-index-status ${
-                    site.status === "verified" || site.verified ? "is-verified" : ""
+                  className={`gw-live__status ${
+                    site.status === "verified" || site.verified
+                      ? "is-verified"
+                      : ""
                   }`}
                 >
-                  {site.status === "verified" || site.verified ? "verified" : site.status ?? "listed"}
+                  {site.status === "verified" || site.verified
+                    ? "verified"
+                    : (site.status ?? "listed")}
                 </span>
-                <span aria-hidden="true">↗</span>
+                <span className="gw-live__arrow" aria-hidden="true">
+                  <ArrowUpRight />
+                </span>
               </span>
             </a>
           ))
         )}
       </div>
 
-      <div className="live-index-actions">
+      <div className="gw-live__actions">
         <a
           href={ADOPT_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="support-btn primary"
+          className="gw-btn gw-btn--accent"
         >
-          <i className="fas fa-plus" aria-hidden="true" />
-          <span>{liveIndex.ctaAdd}</span>
+          {liveIndex.ctaAdd}
         </a>
-        {full ? (
-          <Link href="/" className="support-btn">
-            <i className="fas fa-arrow-left" aria-hidden="true" />
-            <span>Back to the overview</span>
-          </Link>
-        ) : (
-          <Link href="/adopters" className="support-btn">
-            <i className="fas fa-table-list" aria-hidden="true" />
-            <span>{liveIndex.ctaFull}</span>
-          </Link>
-        )}
-        <Link href="/readiness" className="support-btn">
-          <i className="fas fa-chart-simple" aria-hidden="true" />
-          <span>Agent Readiness Index</span>
+        <Link href="/" className="gw-textlink">
+          Back to the overview
+          <ArrowUpRight />
+        </Link>
+        <Link href="/readiness" className="gw-textlink">
+          Agent Readiness Index
+          <ArrowUpRight />
         </Link>
       </div>
 
-      <div className="live-index-badge">
-        <span>{liveIndex.ctaBadge}</span>
+      <div className="gw-live__badge">
+        <span className="gw-live__badge-label">{liveIndex.ctaBadge}</span>
         <code>{`[![agent-ready sites](${BADGE_URL})](${INDEX_URL})`}</code>
-        <span className="live-index-updated">
+        <span className="gw-live__updated">
           {updated ? `index refreshed ${updated}` : "index refreshes daily"}
         </span>
       </div>
-    </section>
+    </div>
   );
 }

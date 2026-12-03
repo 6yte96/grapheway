@@ -21,7 +21,7 @@ export function Hero() {
   return (
     <section className="gw-hero">
       <div className="gw-wrap">
-        <div className="gw-hero__card">
+        <div className="gw-hero__free">
           <div className="gw-hero__meta">
             <span>Open protocol</span>
             <span>

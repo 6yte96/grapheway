@@ -1,36 +1,32 @@
 "use client";
 
-import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { Footer } from "./Footer";
-import { GraphCanvas } from "./GraphCanvas";
-import { Header } from "./Header";
+import { landingFontVars } from "@/lib/landing-fonts";
+import { LandingFooter } from "./landing/LandingFooter";
+import { LandingNav } from "./landing/LandingNav";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "/grapheway";
 
 export function SiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isLanding =
-    pathname === "/" || pathname === basePath || pathname === `${basePath}/`;
+  const selfShelled =
+    pathname === "/" ||
+    pathname === basePath ||
+    pathname === `${basePath}/` ||
+    pathname === "/docs" ||
+    pathname === "/docs/" ||
+    pathname === `${basePath}/docs` ||
+    pathname === `${basePath}/docs/`;
 
-  useEffect(() => {
-    document.body.classList.toggle("gw-landing-body", isLanding);
-    document.documentElement.classList.toggle("gw-landing-html", isLanding);
-    return () => {
-      document.body.classList.remove("gw-landing-body");
-      document.documentElement.classList.remove("gw-landing-html");
-    };
-  }, [isLanding]);
-
-  if (isLanding) return <>{children}</>;
+  if (selfShelled) return <>{children}</>;
 
   return (
-    <>
-      <div className="grain-overlay" aria-hidden="true" />
-      <GraphCanvas />
-      <Header />
-      <main className="main">{children}</main>
-      <Footer />
-    </>
+    <div className={`${landingFontVars} gw-page gw-subpage`}>
+      <LandingNav home={false} />
+      <main id="main" className="gw-subpage__main">
+        {children}
+      </main>
+      <LandingFooter home={false} />
+    </div>
   );
 }
