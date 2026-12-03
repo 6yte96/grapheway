@@ -134,10 +134,22 @@ describe("crawlSite", () => {
   test("crawls same-origin pages, respects depth, finds OpenAPI", async () => {
     const crawl = await crawlSite(base, { maxDepth: 2, maxPages: 20 });
     expect(crawl.pages.size).toBeGreaterThanOrEqual(3);
-    expect(crawl.pages.has(base + "/")).toBe(true);
+    expect(crawl.pages.has(base)).toBe(true);
     expect(crawl.pages.has(base + "/getting-started")).toBe(true);
     expect(crawl.openApi).toBeTruthy();
     expect(crawl.openApiUrl).toBe(base + "/openapi.json");
+  });
+
+  test("a home link does not duplicate the root page or root node (BUG-20)", async () => {
+    const crawl = await crawlSite(base, { maxDepth: 2, maxPages: 20 });
+    // Every subpage's nav links back to "/". The root is canonicalized to the
+    // same form it was queued with, so it is fetched once and keyed once.
+    const rootPages = [...crawl.pages.keys()].filter((u) => new URL(u).pathname === "/");
+    expect(rootPages).toEqual([base]);
+
+    const result = buildFromCrawl(base, [...crawl.pages.values()], crawl.openApi, crawl.openApiUrl);
+    const rootNodes = result.graph.nodes.filter((n) => n.id === base || n.id === base + "/");
+    expect(rootNodes.map((n) => n.id)).toEqual([base]);
   });
 
   test("does not crawl external origins or assets", async () => {

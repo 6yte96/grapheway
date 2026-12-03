@@ -114,6 +114,10 @@ async function fetchWithStatus(url: string, ctx: FetchContext): Promise<FetchOut
 
   const onOuterAbort = () => controller.abort();
   const onDeadline = () => controller.abort();
+  // The deadline can fire between two fetches: an already-aborted signal does
+  // not emit again, so abort now instead of waiting for a listener that will
+  // never run.
+  if (deadline.aborted || outer?.aborted) controller.abort();
   outer?.addEventListener("abort", onOuterAbort, { once: true });
   deadline.addEventListener("abort", onDeadline, { once: true });
   const timer = setTimeout(() => {
@@ -311,6 +315,10 @@ export async function crawlSite(origin: string, options: CrawlOptions = {}): Pro
 
     const normalize = (u: URL): string => {
       u.hash = "";
+      // The crawl root is queued without a trailing slash. Canonicalize the
+      // origin path the same way, so a link back to "/" compares equal to the
+      // root instead of queueing it a second time as `origin/`.
+      if (u.pathname === "/" && !u.search) return u.origin;
       let href = u.href;
       if (u.pathname !== "/" && href.endsWith("/")) href = href.slice(0, -1);
       return href;
@@ -375,7 +383,10 @@ export async function crawlSite(origin: string, options: CrawlOptions = {}): Pro
           stats.skippedByDepth++;
           continue;
         }
-        if (pages.size >= maxPages) {
+        // Reserve a slot for every in-flight fetch, not only the pages that
+        // have already landed: with concurrency 3 the old check could overshoot
+        // maxPages by two and break a host's hard page budget.
+        if (pages.size + active >= maxPages) {
           stats.skippedByLimit++;
           continue;
         }
@@ -389,8 +400,16 @@ export async function crawlSite(origin: string, options: CrawlOptions = {}): Pro
         } else if (signal?.aborted) {
           markAborted("crawl aborted by caller");
         } else if (res.ok && res.status === 200) {
+          const canonical = normalize(u);
           const page = extractPage(res.text, u);
-          pages.set(normalize(new URL(next.url)), page);
+          // Use the same canonical string as the page URL, so the graph does
+          // not add a second page node for the root (`origin` + `origin/`).
+          page.url = canonical;
+          // A nav link back to the crawl root must target the root node too.
+          for (const link of page.links) {
+            if (link.internal && normalize(new URL(link.url)) === root) link.url = root;
+          }
+          pages.set(canonical, page);
           stats.fetched++;
 
           // Enqueue internal links (BFS), stopping at the page budget.

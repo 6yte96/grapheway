@@ -28,6 +28,7 @@
   "include": [
     "packages/grapheway/src/**/*.ts",
     "packages/grapheway/test/**/*.ts",
+    "deploy/**/*.ts",
     "examples/**/*.ts"
   ]
 }

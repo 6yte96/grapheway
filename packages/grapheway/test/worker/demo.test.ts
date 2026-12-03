@@ -1,25 +1,61 @@
 import { describe, expect, test } from "bun:test";
-import worker from "../../../../deploy/cloudflare-worker/src/index.ts";
-import * as demoModule from "../../../../deploy/cloudflare-worker/src/index.ts";
+import {
+  createHostedDemo,
+  createMemoryStore,
+  isSafeUrl,
+  type DemoAdapter,
+} from "../../../../deploy/demo-core/src/index.ts";
 import { GRAPHEWAY_VERSION } from "../../src/core/index.ts";
 
-// Named through the namespace so a missing export fails its own tests, not
-// the whole file, while the fix is red.
-const { isSafeUrl, checkRateLimit, rateMapSize } = demoModule;
-
-// ── Hosted demo: version, manifest, rate scope, SSRF guard (BUG-07/08/10) ──
+// ── Hosted demo parity oracle (0.3.2 assertions, fake host adapter) ──
+//
+// The 12 assertions below are unchanged from the 0.3.2 Worker suite. They now
+// run against the core with a fake client IP, a fake clock and an in-process
+// store, which is the same contract every host entry must satisfy.
 
 function request(path: string, init: RequestInit = {}): Request {
   return new Request(`https://demo.example${path}`, init);
 }
 
 function ipHeader(last: number): Record<string, string> {
-  return { "cf-connecting-ip": `203.0.113.${last}` };
+  return { "x-test-ip": `203.0.113.${last}` };
+}
+
+/** A dead host: every fetch fails, as a real dead target does. */
+function stubDeadFetch(): () => void {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    throw new Error("network error (DNS or connection failed)");
+  }) as unknown as typeof fetch;
+  return () => {
+    globalThis.fetch = original;
+  };
+}
+
+function makeDemo(overrides: Partial<DemoAdapter> = {}) {
+  let now = 1_700_000_000_000;
+  const store = createMemoryStore();
+  const demo = createHostedDemo({
+    name: "test-host",
+    origin: "https://demo.example",
+    clientIp: (req) => req.headers.get("x-test-ip") ?? "unknown",
+    clock: () => now,
+    store,
+    ...overrides,
+  });
+  return {
+    demo,
+    store,
+    advance: (ms: number) => {
+      now += ms;
+    },
+  };
 }
 
 describe("BUG-08 — the demo reports the release and a real manifest", () => {
   test("discovery uses GRAPHEWAY_VERSION and points at /agent", async () => {
-    const res = await worker.fetch(request("/.well-known/agent"));
+    const { demo } = makeDemo();
+    const res = await demo.fetch(request("/.well-known/agent"));
     expect(res.status).toBe(200);
     const body = (await res.json()) as any;
     expect(body.protocol).toBe("grapheway");
@@ -29,14 +65,16 @@ describe("BUG-08 — the demo reports the release and a real manifest", () => {
   });
 
   test("health reports the same version and the manifest route", async () => {
-    const res = await worker.fetch(request("/health"));
+    const { demo } = makeDemo();
+    const res = await demo.fetch(request("/health"));
     const body = (await res.json()) as any;
     expect(body.version).toBe(GRAPHEWAY_VERSION);
     expect(body.manifest).toBe("/agent");
   });
 
   test("/agent serves a manifest-shaped body with annotated actions", async () => {
-    const res = await worker.fetch(request("/agent"));
+    const { demo } = makeDemo();
+    const res = await demo.fetch(request("/agent"));
     expect(res.status).toBe(200);
     const body = (await res.json()) as any;
     expect(body.site.name).toBe("Grapheway Hosted MCP");
@@ -51,62 +89,80 @@ describe("BUG-08 — the demo reports the release and a real manifest", () => {
 
 describe("BUG-07 — every expensive route shares one per-IP budget", () => {
   test("31 calls to /graph/v1 from one IP: 30 pass the guard, then 429 with retry-after", async () => {
+    const { demo } = makeDemo();
     const headers = ipHeader(10);
     for (let i = 0; i < 30; i++) {
-      const res = await worker.fetch(request("/graph/v1?url=http://127.0.0.1", { headers }));
+      const res = await demo.fetch(request("/graph/v1?url=http://127.0.0.1", { headers }));
       // The rate check runs first; the unsafe URL is then rejected without a crawl.
       expect(res.status).toBe(400);
     }
-    const limited = await worker.fetch(request("/graph/v1?url=http://127.0.0.1", { headers }));
+    const limited = await demo.fetch(request("/graph/v1?url=http://127.0.0.1", { headers }));
     expect(limited.status).toBe(429);
     expect(limited.headers.get("retry-after")).toMatch(/^\d+$/);
     expect(limited.headers.get("access-control-allow-origin")).toBe("*");
   });
 
   test("/mcp uses the same budget", async () => {
+    const { demo } = makeDemo();
     const headers = { ...ipHeader(11), "content-type": "application/json" };
     for (let i = 0; i < 30; i++) {
-      const res = await worker.fetch(
+      const res = await demo.fetch(
         request("/mcp?url=https://example.com", { method: "POST", headers, body: "{" }),
       );
       expect(res.status).toBe(400); // parse error, no crawl
     }
-    const limited = await worker.fetch(
+    const limited = await demo.fetch(
       request("/mcp?url=https://example.com", { method: "POST", headers, body: "{}" }),
     );
     expect(limited.status).toBe(429);
   });
 
   test("health and OPTIONS are not rate-limited", async () => {
+    const { demo } = makeDemo();
     for (let i = 0; i < 40; i++) {
-      const res = await worker.fetch(request("/health"));
+      const res = await demo.fetch(request("/health"));
       expect(res.status).toBe(200);
     }
-    const options = await worker.fetch(request("/mcp", { method: "OPTIONS" }));
+    const options = await demo.fetch(request("/mcp", { method: "OPTIONS" }));
     expect(options.status).toBe(204);
   });
 
-  test("the per-IP map stays bounded", () => {
+  test("the per-IP map stays bounded", async () => {
+    const { demo, store } = makeDemo();
     for (let i = 0; i < 5_100; i++) {
-      checkRateLimit(`198.51.${Math.floor(i / 250)}.${i % 250}`);
+      const res = await demo.fetch(
+        request("/graph/v1?url=http://127.0.0.1", {
+          headers: { "x-test-ip": `198.51.${Math.floor(i / 250)}.${i % 250}` },
+        }),
+      );
+      expect(res.status).toBe(400);
     }
-    expect(rateMapSize()).toBeLessThanOrEqual(5_000);
+    expect(store.size).toBeLessThanOrEqual(5_000);
   });
 });
 
 describe("BUG-13 — no graph of nothing", () => {
   test("/graph/v1 returns 502 with a named reason when the crawl fetched no page", async () => {
-    const res = await worker.fetch(
-      request("/graph/v1?url=https://no-such-host-grapheway.invalid", { headers: ipHeader(13) }),
-    );
-    expect(res.status).toBe(502);
-    const body = (await res.json()) as any;
-    expect(String(body.error)).toMatch(/no pages/i);
-    expect(String(body.error)).toContain("no-such-host-grapheway.invalid");
+    const restore = stubDeadFetch();
+    try {
+      const { demo } = makeDemo();
+      const res = await demo.fetch(
+        request("/graph/v1?url=https://no-such-host-grapheway.invalid", { headers: ipHeader(13) }),
+      );
+      expect(res.status).toBe(502);
+      const body = (await res.json()) as any;
+      expect(String(body.error)).toMatch(/no pages/i);
+      expect(String(body.error)).toContain("no-such-host-grapheway.invalid");
+    } finally {
+      restore();
+    }
   }, 20_000);
 
   test("/mcp returns the same 502 instead of a generic 500", async () => {
-    const res = await worker.fetch(
+    const restore = stubDeadFetch();
+    try {
+      const { demo } = makeDemo();
+      const res = await demo.fetch(
       request("/mcp?url=https://no-such-host-grapheway.invalid", {
         method: "POST",
         headers: { ...ipHeader(14), "content-type": "application/json" },
@@ -118,10 +174,57 @@ describe("BUG-13 — no graph of nothing", () => {
         }),
       }),
     );
-    expect(res.status).toBe(502);
-    const body = (await res.json()) as any;
-    expect(String(body.error)).toMatch(/no pages/i);
+      expect(res.status).toBe(502);
+      const body = (await res.json()) as any;
+      expect(String(body.error)).toMatch(/no pages/i);
+    } finally {
+      restore();
+    }
   }, 20_000);
+});
+
+describe("markdown parity — a cached crawl still answers get_page", () => {
+  test("page bodies come from the crawl cache, not a second fetch", async () => {
+    const site = (url: URL) => {
+      if (url.pathname === "/robots.txt") return new Response("User-agent: *\nAllow: /\n");
+      const path = url.pathname;
+      const title = path === "/" ? "Home" : `Page ${path.replace("/p", "")}`;
+      const links = path === "/" ? '<a href="/p1">p1</a><a href="/p2">p2</a>' : '<a href="/">home</a>';
+      return new Response(`<html><head><title>${title}</title></head><body><h1>${title}</h1>${links}</body></html>`, {
+        headers: { "content-type": "text/html" },
+      });
+    };
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL | Request) => site(new URL(String(input)))) as unknown as typeof fetch;
+    try {
+      const { demo } = makeDemo();
+      expect((await demo.fetch(request("/graph/v1?url=https://site.example"))).status).toBe(200);
+
+      // The site goes away after the crawl. The cached bodies must still serve.
+      globalThis.fetch = (async () => {
+        throw new Error("site is down");
+      }) as unknown as typeof fetch;
+
+      const res = await demo.fetch(
+        request("/mcp?url=https://site.example", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-test-ip": "203.0.113.30" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 9,
+            method: "tools/call",
+            params: { name: "get_page", arguments: { url: "https://site.example/p1" } },
+          }),
+        }),
+      );
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as any;
+      expect(body.result.isError).toBe(false);
+      expect(String(body.result.content[0].text)).toContain("Page 1");
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
 });
 
 describe("BUG-10 — SSRF guard", () => {
@@ -155,9 +258,10 @@ describe("BUG-10 — SSRF guard", () => {
   });
 
   test("an unsafe target is rejected before any crawl on both routes", async () => {
-    const graph = await worker.fetch(request("/graph/v1?url=http://127.0.0.1"));
+    const { demo } = makeDemo();
+    const graph = await demo.fetch(request("/graph/v1?url=http://127.0.0.1"));
     expect(graph.status).toBe(400);
-    const mcp = await worker.fetch(
+    const mcp = await demo.fetch(
       request("/mcp?url=http://127.0.0.1", {
         method: "POST",
         headers: { ...ipHeader(12), "content-type": "application/json" },
@@ -231,7 +335,8 @@ describe("BUG-16 — the node link advertised by /graph/v1 resolves", () => {
   test("following the advertised link returns that node", async () => {
     const site = stubSite();
     try {
-      const index = await worker.fetch(
+      const { demo } = makeDemo();
+      const index = await demo.fetch(
         request(`/graph/v1?url=${encodeURIComponent(NODE_SITE)}`, { headers: ipHeader(20) }),
       );
       expect(index.status).toBe(200);
@@ -240,7 +345,7 @@ describe("BUG-16 — the node link advertised by /graph/v1 resolves", () => {
 
       // Follow the advertised link verbatim, replacing only its placeholder.
       const advertised = String(body.node).replace("<node-id>", encodeURIComponent(NODE_PAGE_ID));
-      const res = await worker.fetch(
+      const res = await demo.fetch(
         new Request(`https://demo.example${advertised}`, { headers: ipHeader(20) }),
       );
       expect(res.status).toBe(200);
@@ -256,7 +361,8 @@ describe("BUG-16 — the node link advertised by /graph/v1 resolves", () => {
   test("an unknown id is the graph-node 404, not the generic route 404", async () => {
     const site = stubSite();
     try {
-      const res = await worker.fetch(
+      const { demo } = makeDemo();
+      const res = await demo.fetch(
         request(
           `/graph/v1/node?url=${encodeURIComponent(NODE_SITE)}&id=${encodeURIComponent("nope")}`,
           { headers: ipHeader(21) },
@@ -276,7 +382,8 @@ describe("BUG-16 — the node link advertised by /graph/v1 resolves", () => {
     const site = stubSite();
     try {
       site.reset();
-      const res = await worker.fetch(
+      const { demo } = makeDemo();
+      const res = await demo.fetch(
         request(
           `/graph/v1/node?url=${encodeURIComponent("http://127.0.0.1")}&id=${encodeURIComponent("root")}`,
           { headers: ipHeader(22) },
@@ -290,26 +397,33 @@ describe("BUG-16 — the node link advertised by /graph/v1 resolves", () => {
   });
 
   test("the node route shares the per-IP budget", async () => {
+    const { demo } = makeDemo();
     const headers = ipHeader(23);
     const target = encodeURIComponent("http://127.0.0.1");
     for (let i = 0; i < 30; i++) {
-      const res = await worker.fetch(request(`/graph/v1/node?url=${target}&id=x`, { headers }));
+      const res = await demo.fetch(request(`/graph/v1/node?url=${target}&id=x`, { headers }));
       expect(res.status).toBe(400);
     }
-    const limited = await worker.fetch(request(`/graph/v1/node?url=${target}&id=x`, { headers }));
+    const limited = await demo.fetch(request(`/graph/v1/node?url=${target}&id=x`, { headers }));
     expect(limited.status).toBe(429);
     expect(limited.headers.get("retry-after")).toMatch(/^\d+$/);
   });
 
   test("an empty crawl is the same named 502 as /graph/v1", async () => {
-    const res = await worker.fetch(
-      request(
-        `/graph/v1/node?url=${encodeURIComponent("https://no-such-host-node-grapheway.invalid")}&id=root`,
-        { headers: ipHeader(24) },
-      ),
-    );
-    expect(res.status).toBe(502);
-    const body = (await res.json()) as any;
-    expect(String(body.error)).toMatch(/no pages/i);
+    const restore = stubDeadFetch();
+    try {
+      const { demo } = makeDemo();
+      const res = await demo.fetch(
+        request(
+          `/graph/v1/node?url=${encodeURIComponent("https://no-such-host-node-grapheway.invalid")}&id=root`,
+          { headers: ipHeader(24) },
+        ),
+      );
+      expect(res.status).toBe(502);
+      const body = (await res.json()) as any;
+      expect(String(body.error)).toMatch(/no pages/i);
+    } finally {
+      restore();
+    }
   }, 20_000);
 });
