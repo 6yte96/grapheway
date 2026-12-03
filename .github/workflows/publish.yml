@@ -7,6 +7,11 @@ name: Release to npm
 #   that push and every version file agrees.
 # - Manual dispatch: emergency only. Requires confirm=publish.
 #
+# Authentication uses npm trusted publishing (OIDC): the publish job requests
+# an id-token and npm exchanges it for a short-lived credential. There is no
+# long-lived NPM_TOKEN secret. The npm package must trust this repository,
+# publish.yml and the npm-release environment.
+#
 # The Release gate enforces the release rules.
 
 on:
@@ -150,8 +155,16 @@ jobs:
     environment: npm-release
     permissions:
       contents: read
+      id-token: write # npm trusted publishing (OIDC), no long-lived token
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up Node for npm trusted publishing
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -166,14 +179,7 @@ jobs:
       - name: CLI smoke test
         run: node packages/grapheway/dist/cli/cli.js --help
 
-      - name: Authenticate with npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: echo "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}" > ~/.npmrc
-
       - name: Publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -o pipefail
           cd packages/grapheway
@@ -182,7 +188,7 @@ jobs:
             echo "grapheway@$version already published. Skipping."
           else
             echo "Publishing grapheway@$version"
-            if ! npm publish --access public 2>&1 | tee /tmp/npm-publish.log; then
+            if ! npm publish --access public --provenance 2>&1 | tee /tmp/npm-publish.log; then
               if grep -qE "E409|previously staged" /tmp/npm-publish.log; then
                 echo "grapheway@$version is already staged. Waiting for npm."
               else
