@@ -383,7 +383,7 @@ describe("QA: adapter purity — clock, IP, origin, store are swappable", () => 
 // ── Fail-closed: store throws after a successful crawl ──
 
 describe("QA: store throw mid-crawl", () => {
-  test("a store throw during page-body caching is a 503, never a partial 200", async () => {
+  test("a store throw during snapshot caching is a 503, never a partial 200", async () => {
     const stub = stubFetch(site(3));
     try {
       let now = START;
@@ -401,7 +401,11 @@ describe("QA: store throw mid-crawl", () => {
         },
         set: (key, value, expiresAt, t) => {
           sets++;
-          if (sets > 3) throw new Error("kv write failed"); // budget counters fit, page bodies do not
+          // Budget counters fit; the snapshot write fails. Page bodies are
+          // instance-local now, so they never reach a shared store.
+          if (key.startsWith("cache:") && key !== "cache:index") {
+            throw new Error("kv write failed");
+          }
           map.set(key, { value, expiresAt });
           void t;
         },

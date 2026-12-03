@@ -62,25 +62,44 @@ const CORS: Record<string, string> = {
   "access-control-expose-headers": "mcp-session-id, x-grapheway-target",
 };
 
+/**
+ * Canonical form of a target, used only for cache keys.
+ *
+ * The WHATWG parser collapses case, the default port and dot segments, and a
+ * fragment is never sent to a server. Removing the fragment and the trailing
+ * slashes means one site has one snapshot however the `?url=` is spelled
+ * (BUG-22). The raw string is kept for display and for the advertised links.
+ */
+export function canonicalTarget(target: string): string {
+  try {
+    const url = new URL(target);
+    url.hash = "";
+    return trimTrailingSlashes(url.href);
+  } catch {
+    return trimTrailingSlashes(target);
+  }
+}
+
 /** Cache key for one target. Exported so tests can inspect the snapshot. */
 export function demoCacheKey(target: string): string {
-  return `cache:${trimTrailingSlashes(target)}`;
+  return `cache:${canonicalTarget(target)}`;
 }
 
 /** Negative-cache key for one target. */
 export function demoNegativeKey(target: string): string {
-  return `neg:${trimTrailingSlashes(target)}`;
+  return `neg:${canonicalTarget(target)}`;
 }
 
 /**
  * Page-body key for one crawled page.
  *
- * The snapshot is graph + config only; the crawled HTML that backs markdown
- * reads is cached beside it, TTL-aligned, in the same in-process store. A
- * shared store must not persist these values (0.5.0): KV size limits.
+ * Page bodies back markdown reads inside one demo instance only: they live in
+ * a bounded in-process map, not in `DemoStore`, so a shared KV/Upstash store
+ * never persists raw HTML (ADR-003 §3, KV size limits). The key is still
+ * canonical so a respelling reads the same body.
  */
 export function demoPageKey(target: string, path: string): string {
-  return `page:${trimTrailingSlashes(target)}:${path}`;
+  return `${canonicalTarget(target)}:${path}`;
 }
 
 type Agent = ReturnType<typeof createGrapheway>;
@@ -210,6 +229,37 @@ export function createHostedDemo(adapter: DemoAdapter): HostedDemo {
   const origin = trimTrailingSlashes(adapter.origin);
   const inflight = new Map<string, Promise<ProbeSnapshot>>();
 
+  // Crawled HTML stays instance-local: it is an optimization for markdown
+  // reads, never shared state, and a shared store must not persist it.
+  const pageEntries = new Map<string, { html: string; expiresAt: number }>();
+  const pageEntryLimit = Math.max(1, budget.cacheEntries * budget.pagesPerCrawl);
+
+  function readPage(target: string, path: string, now: number): string | undefined {
+    const key = demoPageKey(target, path);
+    const entry = pageEntries.get(key);
+    if (!entry) return undefined;
+    if (entry.expiresAt <= now) {
+      pageEntries.delete(key);
+      return undefined;
+    }
+    return entry.html;
+  }
+
+  function writePage(target: string, path: string, html: string, expiresAt: number, now: number): void {
+    const key = demoPageKey(target, path);
+    if (!pageEntries.has(key)) {
+      for (const [existing, entry] of pageEntries) {
+        if (entry.expiresAt <= now) pageEntries.delete(existing);
+      }
+      while (pageEntries.size >= pageEntryLimit) {
+        const oldest = pageEntries.keys().next().value;
+        if (oldest === undefined) break;
+        pageEntries.delete(oldest);
+      }
+    }
+    pageEntries.set(key, { html, expiresAt });
+  }
+
   /** Any state-store throw is a 503: the demo cannot count, so it refuses. */
   const call: StoreCall = async <T>(work: () => T | Promise<T>): Promise<T> => {
     try {
@@ -272,7 +322,7 @@ export function createHostedDemo(adapter: DemoAdapter): HostedDemo {
         } catch {
           normalized = path.startsWith("/") ? path : `/${path}`;
         }
-        const cached = await call(() => store.get(demoPageKey(root, normalized), clock()));
+        const cached = readPage(root, normalized, clock());
         if (typeof cached === "string") return htmlToMarkdown(cached);
         try {
           // Never follow a redirect here: a page could point at a private
@@ -292,7 +342,7 @@ export function createHostedDemo(adapter: DemoAdapter): HostedDemo {
   }
 
   async function loadSnapshot(target: string): Promise<ProbeSnapshot> {
-    const key = trimTrailingSlashes(target);
+    const key = canonicalTarget(target);
     const now = clock();
     const hit = await readCache(key, now);
     if (hit) return hit;
@@ -353,8 +403,9 @@ export function createHostedDemo(adapter: DemoAdapter): HostedDemo {
         config: result.config,
         expiresAt: clock() + budget.cacheTtlMs,
       };
-      // Cache the crawled bodies beside the snapshot so `get_page` and
-      // resources/read answer from the same crawl instead of a second fetch.
+      // Keep the crawled bodies in this instance so `get_page` and
+      // resources/read answer from the same crawl without a second fetch. The
+      // snapshot store stays plain JSON data only.
       for (const page of crawl.pages.values()) {
         let pagePath: string;
         try {
@@ -362,8 +413,7 @@ export function createHostedDemo(adapter: DemoAdapter): HostedDemo {
         } catch {
           continue;
         }
-        const html = page.html;
-        await call(() => store.set(demoPageKey(key, pagePath), html, snapshot.expiresAt, clock()));
+        writePage(key, pagePath, page.html, snapshot.expiresAt, clock());
       }
       await writeCache(key, snapshot, clock());
       return snapshot;

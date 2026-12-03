@@ -10,10 +10,15 @@
 
 import { isPrivateHost } from "../../../packages/grapheway/src/core/index.ts";
 
-/** Strip the brackets the URL parser keeps on IPv6 hostnames. */
+/**
+ * Strip the brackets the URL parser keeps on IPv6 hostnames and the single
+ * trailing dot of a fully-qualified name, so the guard and `resolveHost` see
+ * the same normalized name (BUG-23).
+ */
 export function bareHost(raw: string): string {
   const host = raw.trim().toLowerCase();
-  return host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
+  const unbracketed = host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
+  return unbracketed.replace(/\.$/, "");
 }
 
 /** True when the URL is http(s), credential-free and not a private literal. */
