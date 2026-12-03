@@ -215,6 +215,6 @@ export interface AuditResult {
 }
 
 /** Current grapheway package version (used in serverInfo + user-agents). */
-export const GRAPHEWAY_VERSION = "0.3.0";
+export const GRAPHEWAY_VERSION = "0.3.2";
 
 export const MANIFEST_VERSION = GRAPHEWAY_VERSION;

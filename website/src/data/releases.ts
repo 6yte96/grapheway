@@ -1,0 +1,174 @@
+export type Release = {
+  version: string;
+  date: string;
+  title: string;
+  tag: string;
+  summary: string;
+  points: string[];
+  href: string;
+};
+
+export const releases: Release[] = [
+  {
+    version: "v0.3.2",
+    date: "December 3, 2026",
+    title: "Honest failures, verified demo",
+    tag: "STABILITY",
+    summary:
+      "The stabilization release. Probe and audit report failures instead of hiding them, fetches cannot hang and redirects cannot leave the site, and the hosted demo returns 502 instead of a graph of nothing, with one shared rate limit, an SSRF guard and a real manifest.",
+    points: [
+      "`probe` exits 1 and writes no export when no page was fetched. A dead host, a 404 root, a closed socket and a robots block are named by URL and reason; `allowEmpty: true` keeps the previous result shape.",
+      "Fetches are bounded: a per-request timeout of 10 s and a whole-crawl deadline of 60 s, so a timeout is a named failure, not a hang, and `probe` reports the failed count with the first failed URL. Redirects are followed manually and cannot leave the crawled origin: a cross-origin hop is named, its target is never fetched or indexed, and same-origin redirects still work.",
+      "`probe --port` and `gateway --port 0` bind the requested port and print the real listening port instead of the flag or a coerced 4321.",
+      "The audit stops grading an empty graph as ready: a contentless surface is capped at 69 (grade C), and AI policy is split into declared and retrieval allowed, so blocking retrieval crawlers fails the check while a training block is only reported.",
+      "Serving origin is separate from site identity. The gateway and probed snapshots advertise their own origin in discovery, the manifest and the SSE endpoint event, while `url` stays the site's identity and mounted sites are unchanged.",
+      "Hosted demo: `/graph/v1` and `/mcp` share a 30/min per-IP budget with `retry-after` and `no-store`, the bucket map is bounded, and health, discovery, the manifest and `OPTIONS` stay unrated.",
+      "Hosted demo: a target that fetched no page returns 502 with the URL and reason and is not cached, and `/agent` serves a real manifest plus the running version.",
+      "SSRF guard: IPv4-mapped and translated addresses, NAT64 `64:ff9b::/96`, IPv6 loopback, ULA and link-local, and octal, decimal and short IPv4 forms are rejected. The markdown fallback never follows a redirect, and a non-loopback gateway resolves the target and refuses private addresses.",
+      "BUG-16: the `/graph/v1/node` link advertised by the graph endpoint now resolves on the hosted demo.",
+    ],
+    href: "https://github.com/6yte96/grapheway/releases/tag/v0.3.2",
+  },
+  {
+    version: "v0.3.0",
+    date: "November 27, 2026",
+    title: "Production controls and a protocol spec",
+    tag: "PRODUCTION",
+    summary:
+      "Actions can be authorized, rate limited, time limited and audited, graphs can be saved and reloaded, and the protocol now ships a spec and a conformance suite.",
+    points: [
+      "authorize hook for actions, with 401 and 403 responses.",
+      "Rate limiting, body size caps, action timeouts and a concurrency cap.",
+      "onAction audit hook. Nothing is stored by default.",
+      "Graph persistence: serializeGraph, parseGraph and gateway --save.",
+      "Protocol spec draft, JSON Schemas and npm run conformance.",
+      "CLI --version and a migration guide.",
+    ],
+    href: "https://github.com/6yte96/grapheway/releases/tag/v0.3.0",
+  },
+  {
+    version: "v0.2.9",
+    date: "November 26, 2026",
+    title: "MCP annotations and trust surface",
+    tag: "TRUST",
+    summary:
+      "Every built-in MCP tool now declares behavior hints, and the package ships a security policy, CodeQL and a packed install test.",
+    points: [
+      "readOnlyHint, destructiveHint, idempotentHint and openWorldHint on all built-in tools.",
+      "Conservative defaults for custom actions, with per-action overrides.",
+      "SECURITY.md threat model, included in the npm package.",
+      "CodeQL and a packed npm install test in CI.",
+      "Trust links for the MCP Registry, M8ven, Conduid and Glama.",
+    ],
+    href: "https://github.com/6yte96/grapheway/releases/tag/v0.2.9",
+  },
+  {
+    version: "v0.2.8",
+    date: "November 24, 2026",
+    title: "Snapshot source and capture time",
+    tag: "FEATURE",
+    summary:
+      "Probed graphs now say where they came from and when they were captured, so an agent can tell the user it is quoting a snapshot, not the site's live state.",
+    points: [
+      "Graph metadata: `sourceUrl`, `capturedAt` and `snapshot: true`.",
+      "`_meta` on search, node, neighbor and path results over HTTP and MCP.",
+      "`refresh()` keeps the capture metadata current when the live graph is patched.",
+      "SKILL.md tells agents to disclose when they are quoting a snapshot.",
+      "No breaking changes. The new fields are additive.",
+    ],
+    href: "https://github.com/6yte96/grapheway/releases/tag/v0.2.8",
+  },
+  {
+    version: "v0.2.7",
+    date: "November 23, 2026",
+    title: "A README for humans",
+    tag: "DOCS",
+    summary:
+      "A docs-only release. The README is now a 189-line plain-English overview; the deep technical guide moved to docs/technical-reference.md.",
+    points: [
+      "New README for a general audience.",
+      "Technical detail preserved in the technical reference.",
+      "The npm page shows the new overview.",
+    ],
+    href: "https://github.com/6yte96/grapheway/releases/tag/v0.2.7",
+  },
+  {
+    version: "v0.2.6",
+    date: "November 23, 2026",
+    title: "Hosted, zero-install MCP",
+    tag: "INFRA",
+    summary:
+      "A public Cloudflare Worker that probes any website and serves the full MCP surface. The Official MCP Registry entry now lists both the npm stdio package and the hosted remote.",
+    points: [
+      "Hosted endpoint: /mcp?url=<site>.",
+      "12-page crawl, robots-aware, 10-minute cache, rate-limited.",
+      "Remote streamable-HTTP entry in the Official MCP Registry.",
+    ],
+    href: "https://github.com/6yte96/grapheway/releases/tag/v0.2.6",
+  },
+  {
+    version: "v0.2.5",
+    date: "November 23, 2026",
+    title: "Stdio MCP and the Official MCP Registry",
+    tag: "FEATURE",
+    summary:
+      "`npx grapheway mcp --probe <url>` runs a local stdio MCP server. Grapheway is listed in the Official MCP Registry as io.github.6yte96/grapheway.",
+    points: [
+      "Stdio transport for Claude Desktop, Cursor, VS Code and Claude Code.",
+      "`mcp-config --stdio` prints the exact client snippet.",
+      "Official MCP Registry listing with mcpName and server.json.",
+    ],
+    href: "https://github.com/6yte96/grapheway/releases/tag/v0.2.5",
+  },
+  // v0.2.4 and v0.1.0 were npm-only releases with no GitHub tag, so their
+  // notes link to the changelog instead of a release page that does not exist.
+  {
+    version: "v0.2.4",
+    date: "November 23, 2026",
+    title: "Stdio MCP without hosting",
+    tag: "FEATURE",
+    summary:
+      "`grapheway mcp` runs a local stdio server, so the MCP surface works in Claude Desktop, Cursor, VS Code and Claude Code with no port, daemon or account.",
+    points: [
+      "`grapheway mcp` speaks newline-delimited JSON-RPC over stdio, with `--probe`, `--config` and `--graph` sources.",
+      "Protocol on stdout, logs on stderr.",
+      "`mcp-config --stdio` prints the exact `npx` client snippet.",
+      "Stdio tests cover initialize, tools/list and parse errors: 129 tests, 400 assertions.",
+    ],
+    href: "https://github.com/6yte96/grapheway/blob/main/CHANGELOG.md",
+  },
+  {
+    version: "v0.2.3",
+    date: "November 23, 2026",
+    title: "One command and a public index",
+    tag: "ADOPTION",
+    summary:
+      "The adoption release. `init` writes a working setup for Next.js, Express, Hono, node:http or static, `badge` publishes a readiness SVG, and a Web-standard Fetch adapter makes the surface portable.",
+    points: [
+      "`grapheway init` detects the framework, writes `grapheway.config.ts`, mounts the Next.js middleware and route handler or generates static compat files, probes a live site with `--url`, and never clobbers existing files by default.",
+      "`grapheway badge` renders a self-contained SVG readiness badge, from an audit or a supplied score.",
+      "`toFetchHandler` and `toNextHandler` serve the full surface on Next.js, Cloudflare Workers, Deno, Bun and edge runtimes, with a rewritten-path header so one route can serve the whole surface.",
+      "`llms.txt` and `agents.txt` carry a visible agent access section with protocol attribution, opt out with `attribution: false`. `agents.json` and `/agent` expose `poweredBy`.",
+      "A self-submitted adopters index lists sites with a public `/.well-known/agent` card, verified daily, with no visitor tracking.",
+      "The landing page becomes a static agent surface and its own audit score rises from 14/100 to 70/100. Node engine lowered to >=20; 127 tests across 16 files.",
+    ],
+    href: "https://github.com/6yte96/grapheway/releases/tag/v0.2.3",
+  },
+  {
+    version: "v0.1.0",
+    date: "August 27, 2026",
+    title: "The foundation",
+    tag: "LAUNCH",
+    summary:
+      "The first release: a typed knowledge graph, a discovery manifest, an agent SDK and a drop-in HTTP surface, all in one package.",
+    points: [
+      "Typed graph model with nodes, edges, properties and versioning, plus live patching and structural diff.",
+      "Discovery manifest for `/.well-known/agent`, and JSON-LD for Organization, WebSite and WebPage.",
+      "`createGrapheway` serves 11 HTTP routes, including graph, node, edges, search, path, SSE events, the viewer and MCP.",
+      "Adapters for `node:http`, Express and Hono.",
+      "`grapheway/probe` crawls a site into a graph, detects OpenAPI specs and exports `graph.json` and `config.json`.",
+      "CLI: probe, serve, gateway, audit, generate and mcp-config. 111 tests across 13 files.",
+    ],
+    href: "https://github.com/6yte96/grapheway/blob/main/CHANGELOG.md",
+  },
+];
