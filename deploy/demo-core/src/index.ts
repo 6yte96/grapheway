@@ -24,5 +24,6 @@ export type {
   DemoBudget,
   DemoStore,
   HostedDemo,
+  MaybePromise,
   ProbeSnapshot,
 } from "./types.ts";

@@ -14,27 +14,31 @@ import type {
   KnowledgeGraph,
 } from "../../../packages/grapheway/src/core/index.ts";
 
+/** A value a store may return now or on a later turn; the core always awaits. */
+export type MaybePromise<T> = T | Promise<T>;
+
 /**
  * The state capability: cache, rate buckets and the daily budget counters.
  *
  * Four primitive operations, no host specifics. Methods may be synchronous
  * (the default in-process store) or return promises (a shared store in a
- * later release); the core always awaits. `now` is the adapter clock in
- * epoch milliseconds, so expiry maths never reads a global clock.
+ * later release); the core always awaits, so both satisfy this contract. `now`
+ * is the adapter clock in epoch milliseconds, so expiry maths never reads a
+ * global clock.
  */
 export interface DemoStore {
   /** Read a value; undefined when absent or expired at `now`. */
-  get(key: string, now: number): unknown;
+  get(key: string, now: number): MaybePromise<unknown>;
   /** Store a value that expires at `expiresAt` (epoch ms). */
-  set(key: string, value: unknown, expiresAt: number, now: number): void;
+  set(key: string, value: unknown, expiresAt: number, now: number): MaybePromise<void>;
   /** Remove a value. */
-  delete(key: string): void;
+  delete(key: string): MaybePromise<void>;
   /**
    * Atomically add `amount` to a counter and return the new value. An absent
    * or expired counter starts at `amount` with the supplied expiry; an existing
    * counter keeps its original expiry, so a fixed window does not slide.
    */
-  incr(key: string, amount: number, now: number, expiresAt: number): number;
+  incr(key: string, amount: number, now: number, expiresAt: number): MaybePromise<number>;
 }
 
 /** Resource limits for a demo instance. All values are per isolate on Free. */
