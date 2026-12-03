@@ -72,10 +72,13 @@ export function dayWindow(now: number): { key: string; resetAt: number; retryAft
  * Reserve one crawl and its page allowance; returns the hard page cap.
  *
  * The page check runs first so a full page budget does not spend a crawl
- * counter. Counters increment before their limit is compared, so a refusal is
- * sticky for the rest of the window. The page allowance is charged up front
- * and refunded by `adjustPages` after the crawl, so two concurrent targets
- * cannot both spend the last page slot.
+ * counter. The reservation itself is one atomic `incr` of the whole per-crawl
+ * allowance: because `incr` returns the value after our addition, the amount
+ * already spent is recoverable from the result, so two crawls can no longer
+ * read the same stale count and each claim a full allowance. The excess is
+ * refunded immediately and the crawl that lost the race continues with only
+ * the slots that were actually free. A later `adjustPages` refunds the pages
+ * the crawl did not use, as before.
  */
 export async function reserveCrawl(
   store: DemoStore,
@@ -84,27 +87,42 @@ export async function reserveCrawl(
   call: StoreCall,
 ): Promise<number> {
   const day = dayWindow(now);
-  const pagesUsed = Number((await call(() => store.get(`budget:pages:${day.key}`, now))) ?? 0);
-  if (pagesUsed >= budget.dailyPages) {
+  const pageKey = `budget:pages:${day.key}`;
+
+  const attempted = budget.pagesPerCrawl;
+  const after = Number(await call(() => store.incr(pageKey, attempted, now, day.resetAt)));
+  const usedBefore = after - attempted;
+  if (usedBefore >= budget.dailyPages) {
+    // Nothing is left: hand the whole reservation back before refusing.
+    await call(() => store.incr(pageKey, -attempted, now, day.resetAt));
     throw new DemoUnavailableError("daily page budget exhausted", day.retryAfter);
   }
-
-  const crawls = Number(
-    await call(() => store.incr(`budget:crawls:${day.key}`, 1, now, day.resetAt)),
-  );
-  if (crawls > budget.dailyCrawls) {
-    throw new DemoUnavailableError("daily crawl budget exhausted", day.retryAfter);
+  const allowed = Math.min(attempted, budget.dailyPages - usedBefore);
+  if (allowed < attempted) {
+    // Another crawl already holds the rest of the day; keep only what we won.
+    await call(() => store.incr(pageKey, -(attempted - allowed), now, day.resetAt));
   }
 
-  const isolate = Number(
-    await call(() => store.incr(`budget:isolate:${day.key}`, 1, now, day.resetAt)),
-  );
-  if (isolate > budget.isolateCrawls) {
-    throw new DemoUnavailableError("per-isolate crawl cap reached", day.retryAfter);
+  try {
+    const crawls = Number(
+      await call(() => store.incr(`budget:crawls:${day.key}`, 1, now, day.resetAt)),
+    );
+    if (crawls > budget.dailyCrawls) {
+      throw new DemoUnavailableError("daily crawl budget exhausted", day.retryAfter);
+    }
+
+    const isolate = Number(
+      await call(() => store.incr(`budget:isolate:${day.key}`, 1, now, day.resetAt)),
+    );
+    if (isolate > budget.isolateCrawls) {
+      throw new DemoUnavailableError("per-isolate crawl cap reached", day.retryAfter);
+    }
+  } catch (err) {
+    // The crawl is refused after the pages were reserved: return them.
+    await call(() => store.incr(pageKey, -allowed, now, day.resetAt));
+    throw err;
   }
 
-  const allowed = Math.min(budget.pagesPerCrawl, budget.dailyPages - pagesUsed);
-  await call(() => store.incr(`budget:pages:${day.key}`, allowed, now, day.resetAt));
   return allowed;
 }
 
