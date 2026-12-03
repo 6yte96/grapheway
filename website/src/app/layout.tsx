@@ -1,22 +1,10 @@
 import "./globals.css";
-import { Space_Mono, Rubik } from "next/font/google";
+import "./landing.css";
+import "./subpage.css";
+import { landingFontVars } from "@/lib/landing-fonts";
 import { PROJECT_CONFIG } from "@/config";
 import { SiteChrome } from "@/components/SiteChrome";
 import { canonical, OG_IMAGE } from "@/lib/seo";
-
-const spaceMono = Space_Mono({
-  weight: ["400", "700"],
-  subsets: ["latin"],
-  variable: "--font-mono",
-  display: "swap",
-});
-
-const rubik = Rubik({
-  weight: ["300", "400", "500", "600", "700"],
-  subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap",
-});
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "/grapheway";
 
@@ -45,7 +33,7 @@ export const metadata = {
   icons: {
     icon: [
       {
-        url: `${process.env.NEXT_PUBLIC_BASE_PATH ?? "/grapheway"}/favicon.svg`,
+        url: `${basePath}/favicon.svg`,
         type: "image/svg+xml",
       },
     ],
@@ -104,31 +92,14 @@ const jsonLd = [
   },
 ];
 
-const themeInitScript = `
-(function(){
-  try {
-    var saved = localStorage.getItem('theme');
-    var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    if (saved === 'dark' || (!saved && prefersDark)) {
-      document.documentElement.classList.add('dark');
-    }
-  } catch (e) {}
-})();
-`;
-
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={`${spaceMono.variable} ${rubik.variable}`}
-    >
+    <html lang="en" className={`${landingFontVars} gw-landing-html`}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -136,7 +107,7 @@ export default function RootLayout({
         <link
           rel="icon"
           type="image/svg+xml"
-          href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? "/grapheway"}/favicon.svg`}
+          href={`${basePath}/favicon.svg`}
         />
         {/* Font Awesome 6.5.1 Kit */}
         <link
@@ -154,7 +125,7 @@ export default function RootLayout({
           referrerPolicy="no-referrer"
         />
       </head>
-      <body>
+      <body className="gw-landing-body">
         <SiteChrome>{children}</SiteChrome>
       </body>
     </html>

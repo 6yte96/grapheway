@@ -1,116 +1,132 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { PROJECT_CONFIG } from "@/config";
 
-export function AgentSetup({ full = false }: { full?: boolean }) {
+function CopyIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+      <rect x="5.5" y="5.5" width="8" height="8" rx="1.4" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M10.5 5.5v-2a1.5 1.5 0 0 0-1.5-1.5H3.5A1.5 1.5 0 0 0 2 3.5v5.5A1.5 1.5 0 0 0 3.5 10.5h2" stroke="currentColor" strokeWidth="1.2" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+      <path d="m3 8.5 3.2 3.2L13 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ShieldIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+      <path d="M8 1.8 13 3.5v4.1c0 3-2.1 5.2-5 6.6-2.9-1.4-5-3.6-5-6.6V3.5L8 1.8Z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="m5.8 7.8 1.5 1.5 3-3" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function AgentSetup() {
   const { agentSetup } = PROJECT_CONFIG;
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "error">(
+    "idle",
+  );
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const reset = (state: "copied" | "error") => {
+    setCopyState(state);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopyState("idle"), 2400);
+  };
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(agentSetup.prompt);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      reset("copied");
     } catch {
-      // Clipboard can be unavailable in insecure contexts; the prompt is still
-      // selectable on screen.
+      reset("error");
     }
   };
 
-  const handlePromptKey = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      void handleCopy();
-    }
-  };
+  const label =
+    copyState === "copied"
+      ? "Copied"
+      : copyState === "error"
+        ? "Copy failed"
+        : "Copy prompt";
 
   return (
-    <section id="agent-setup" className="projects-section" style={{ paddingTop: "1rem" }}>
-      <div className="section-header">
-        <div className="section-header-left">
-          <h2 className="section-title">{agentSetup.title}</h2>
-          <p className="section-description">{agentSetup.subtitle}</p>
+    <div className="gw-setup" id="agent-setup">
+      <div className="gw-setup__panel">
+        <div className="gw-setup__bar">
+          <span className="gw-setup__bar-label">Agent prompt</span>
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="gw-copy gw-setup__copy"
+            data-state={copyState}
+            aria-live="polite"
+            title="Copy the agent prompt"
+          >
+            <span className="gw-copy__icon" aria-hidden="true">
+              {copyState === "copied" ? <CheckIcon /> : <CopyIcon />}
+            </span>
+            <span className="gw-copy__label">{label}</span>
+          </button>
         </div>
-        <span className="index-live-pill">
-          <span className="index-live-dot" aria-hidden="true" />
-          FOR AGENTS
-        </span>
+
+        <pre
+          className="gw-setup__prompt"
+          onClick={handleCopy}
+          tabIndex={0}
+          aria-label="Agent setup prompt. Click to copy."
+        >
+          {agentSetup.prompt}
+        </pre>
+
+        <p className="gw-setup__note">
+          <ShieldIcon />
+          <span>{agentSetup.note}</span>
+        </p>
+        <noscript>
+          <p className="gw-noscript">
+            Copy needs JavaScript. Select the prompt text and copy it manually.
+          </p>
+        </noscript>
       </div>
 
-      <div className="agent-setup-grid">
-        <div className="agent-prompt-card">
-          <div className="agent-prompt-head">
-            <span>AGENT PROMPT</span>
-            <span className="agent-prompt-hint">click text to copy</span>
-            <button
-              type="button"
-              onClick={handleCopy}
-              className={`copy-btn ${copied ? "copied" : ""}`}
-              title="Copy the agent prompt"
-            >
-              <i className={`fas ${copied ? "fa-check" : "fa-copy"}`} aria-hidden="true" />
-              <span>{copied ? "Copied" : "Copy prompt"}</span>
-            </button>
-          </div>
-          <pre
-            className="agent-prompt-body"
-            onClick={handleCopy}
-            onKeyDown={handlePromptKey}
-            role="button"
-            tabIndex={0}
-            title="Click to copy the prompt"
-            aria-label="Copy the agent setup prompt"
-          >
-            {agentSetup.prompt}
-          </pre>
-          <p className="agent-prompt-note">
-            <i className="fas fa-shield-halved" aria-hidden="true" />
-            {agentSetup.note}
-          </p>
+      <aside className="gw-setup__side">
+        <div>
+          <h2>What the agent does</h2>
+          <ol className="gw-setup__steps">
+            {agentSetup.fullSteps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
         </div>
 
-        <aside className="agent-setup-side">
-          {full ? (
-            <>
-              <h3>What the agent does</h3>
-              <ol className="agent-step-list">
-                {agentSetup.fullSteps.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-            </>
-          ) : null}
-
-          <h3>{agentSetup.fallbackTitle}</h3>
-          <ul className="agent-fallback-list">
+        <div>
+          <h2>{agentSetup.fallbackTitle}</h2>
+          <ul className="gw-setup__fallbacks">
             {agentSetup.fallbacks.map((fallback) => (
               <li key={fallback}>{fallback}</li>
             ))}
           </ul>
+        </div>
 
-          <div className="agent-setup-actions">
-            {full ? (
-              <Link href="/docs" className="support-btn primary">
-                <i className="fas fa-book" aria-hidden="true" />
-                <span>Read the docs</span>
-              </Link>
-            ) : (
-              <Link href={agentSetup.ctaHref} className="support-btn primary">
-                <i className="fas fa-arrow-right" aria-hidden="true" />
-                <span>{agentSetup.cta}</span>
-              </Link>
-            )}
-            {full ? (
-              <Link href="/" className="support-btn">
-                <i className="fas fa-arrow-left" aria-hidden="true" />
-                <span>Back to home</span>
-              </Link>
-            ) : null}
-          </div>
-        </aside>
-      </div>
-    </section>
+        <div className="gw-setup__actions">
+          <Link href="/docs" className="gw-btn gw-btn--accent">
+            Read the docs
+          </Link>
+          <Link href="/" className="gw-textlink">
+            Back to home
+          </Link>
+        </div>
+      </aside>
+    </div>
   );
 }

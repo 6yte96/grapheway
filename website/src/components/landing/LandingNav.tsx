@@ -30,7 +30,9 @@ function MenuIcon() {
   );
 }
 
-export function LandingNav() {
+export function LandingNav({ home = true }: { home?: boolean }) {
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "/grapheway";
+  const anchor = (hash: string) => (home ? hash : `${basePath}/${hash}`);
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -124,7 +126,7 @@ export function LandingNav() {
                   {link.label}
                 </Link>
               ) : (
-                <a key={link.href} href={link.href} className="gw-nav__link">
+                <a key={link.href} href={anchor(link.href)} className="gw-nav__link">
                   {link.label}
                 </a>
               ),
@@ -142,7 +144,7 @@ export function LandingNav() {
               <GitHubIcon />
               <span>GitHub</span>
             </a>
-            <a className="gw-btn gw-btn--accent gw-nav__install" href="#install">
+            <a className="gw-btn gw-btn--accent gw-nav__install" href={anchor("#install")}>
               Install
             </a>
             <button
@@ -201,9 +203,9 @@ export function LandingNav() {
               ) : (
                 <a
                   key={link.href}
-                  href={link.href}
+                  href={anchor(link.href)}
                   className="gw-drawer__link"
-                  onClick={hashLink(link.href)}
+                  onClick={home ? hashLink(link.href) : close}
                 >
                   <span className="gw-drawer__index">0{index + 1}</span>
                   {link.label}

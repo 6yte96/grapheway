@@ -21,7 +21,9 @@ export function CommandBox({
         <span className="gw-cmd__prompt" aria-hidden="true">
           $
         </span>
-        <code className="gw-cmd__code">{command}</code>
+        <code className="gw-cmd__code" tabIndex={0}>
+          {command}
+        </code>
         <CopyButton
           value={command}
           label="Copy"

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { marked } from "marked";
 import articles from "@/data/articles.json";
 import { canonical, OG_IMAGE, pageMetadata } from "@/lib/seo";
+import { ArrowUpRight } from "@/components/sub/Arrow";
 
 export const dynamicParams = false;
 
@@ -28,6 +29,20 @@ export async function generateMetadata({
   });
 }
 
+/**
+ * Markdown already gives us safe static HTML. This only adds keyboard access
+ * to the two regions that can scroll on a phone: code blocks and tables.
+ */
+function enhanceArticleHtml(html: string) {
+  return html
+    .replace(/<pre>/g, '<pre tabindex="0">')
+    .replace(
+      /<table>/g,
+      '<div class="gw-tablewrap" tabindex="0" role="region" aria-label="Data table"><table>',
+    )
+    .replace(/<\/table>/g, "</table></div>");
+}
+
 export default async function ArticlePage({
   params,
 }: {
@@ -42,8 +57,15 @@ export default async function ArticlePage({
     "utf-8",
   );
   const markdown = source.replace(/^# .+\r?\n/, "").trim();
-  const html = await marked.parse(markdown, { gfm: true });
+  const html = enhanceArticleHtml(
+    await marked.parse(markdown, { gfm: true }),
+  );
   const url = canonical(`/blog/${article.slug}/`);
+  const date = new Date(article.date).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
 
   const articleLd = {
     "@context": "https://schema.org",
@@ -68,62 +90,66 @@ export default async function ArticlePage({
   };
 
   return (
-    <article className="projects-section" style={{ paddingTop: "2rem" }}>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleLd) }}
-      />
+    <article className="gw-sub gw-article">
+      <div className="gw-wrap gw-article__wrap">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(articleLd) }}
+        />
 
-      <div className="article-wrap">
-        <Link href="/blog" className="readiness-link">
+        <Link href="/blog" className="gw-textlink">
           All writing
         </Link>
 
-        <div className="article-meta">
-          <span>{new Date(article.date).toLocaleDateString("en-US", {
-            month: "long",
-            day: "numeric",
-            year: "numeric",
-          })}</span>
-          <span>{article.readingTime}</span>
-        </div>
-
-        <h1 className="article-title">{article.title}</h1>
-        <p className="article-deck">{article.description}</p>
-
-        <div className="article-tags">
-          {article.tags.map((tag) => (
-            <span key={tag}>{tag}</span>
-          ))}
-        </div>
+        <header className="gw-article__head">
+          <span className="gw-kicker">Writing</span>
+          <h1 className="gw-article__title">{article.title}</h1>
+          <p className="gw-article__deck">{article.description}</p>
+          <div className="gw-article__meta">
+            <span>{date}</span>
+            <span>{article.readingTime}</span>
+            {article.tags.map((tag) => (
+              <span key={tag}>{tag}</span>
+            ))}
+          </div>
+        </header>
 
         <div
-          className="article-body"
+          className="gw-article__body"
           dangerouslySetInnerHTML={{ __html: html }}
         />
 
-        <div className="readiness-cta">
+        <div className="gw-cta">
           <div>
-            <strong>Run it on your site.</strong>
+            <h2>Run it on your site.</h2>
             <p>
               Audit any public site, then mount the agent surface in one
               command. No account, no API key, no paid crawler.
             </p>
           </div>
-          <div className="readiness-commands">
-            <code>npx -y grapheway@latest audit https://your.site</code>
-            <code>npx -y grapheway@latest init</code>
-            <Link href="/setup" className="readiness-link">
-              Agent setup
-            </Link>
+          <div className="gw-cta__side">
+            <div className="gw-cta__commands">
+              <code>npx -y grapheway@latest audit https://your.site</code>
+              <code>npx -y grapheway@latest init</code>
+            </div>
+            <div className="gw-cta__links">
+              <Link href="/setup" className="gw-textlink">
+                Agent setup
+                <ArrowUpRight />
+              </Link>
+              <Link href="/docs" className="gw-textlink">
+                Docs
+                <ArrowUpRight />
+              </Link>
+            </div>
           </div>
         </div>
 
-        <p className="readiness-method">
+        <p className="gw-sub__note">
           Written by 6yte96, the maintainer of grapheway.{" "}
-          <Link href="/blog">More writing</Link>,{" "}
-          <Link href="/docs">Docs</Link>, and{" "}
-          <Link href="/readiness">Agent Readiness Index</Link>.
+          <Link href="/blog">More writing</Link> /{" "}
+          <Link href="/docs">Docs</Link> /{" "}
+          <Link href="/readiness">Agent Readiness Index</Link>
         </p>
       </div>
     </article>
