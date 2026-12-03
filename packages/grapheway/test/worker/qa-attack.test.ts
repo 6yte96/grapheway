@@ -161,10 +161,10 @@ describe("QA: page-slot refunds", () => {
   });
 });
 
-// ── Budget: the reserve race (red-first, BUG-QA-1) ──
+// ── Budget: the reserve race (BUG-18, red-first) ──
 
-describe("QA: concurrent reserve race (red-first)", () => {
-  test.failing("BUG-QA-1: two concurrent targets cannot both spend the last page slots", async () => {
+describe("QA: concurrent reserve race (BUG-18)", () => {
+  test("two concurrent targets cannot both spend the last page slots", async () => {
     const stub = stubFetch(site(8));
     try {
       const h = makeHarness({ budget: { dailyPages: 9 } });
@@ -179,8 +179,9 @@ describe("QA: concurrent reserve race (red-first)", () => {
       // The design claim (handler.ts: "reserve before the crawl so two
       // concurrent targets cannot both spend the last page slot"): the charge
       // must not exceed the day budget and must cover every page actually
-      // fetched. Today both crawls read a stale page count and reserve 8 each:
-      // 16 pages fetched and charged on a 9-page budget.
+      // fetched. A stale read before a single incr lets both crawls reserve 8
+      // on a 9-page budget; fixed, the write is atomic and the loser gets the
+      // one slot that is left.
       expect(charged).toBeLessThanOrEqual(9);
       expect(charged).toBe(fetched);
       expect(statuses).toContain(200);
