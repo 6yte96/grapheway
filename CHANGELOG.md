@@ -5,6 +5,63 @@ All notable changes to Grapheway will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.2] - 2026-12-03
+
+### Day-1 batch — probe and audit honesty (BUG-01, 02, 03, 04, 06)
+
+#### Fixed
+- `probe` exits `1` and writes no export when no page could be fetched. A dead
+  host, a 404 root, a closed socket and a robots block are reported by URL and
+  reason. `probeSite` throws `ProbeZeroPagesError`; pass `allowEmpty: true` for
+  the previous result shape.
+- Crawler fetches have a per-request timeout (default 10 s) and a whole-crawl
+  deadline (default 60 s). Robots and OpenAPI probes use the same bounds. A
+  timeout is a named failure, not a hang, and `probe` reports the failed count
+  with the first failed URL.
+- The crawler follows redirects manually and refuses to leave the crawled
+  origin. A cross-origin hop is a named failure and its target is never fetched
+  or indexed. Same-origin redirects still work.
+- `probe --port` binds the requested port and the banner prints the listening
+  port instead of the flag.
+- `scripts/conformance.mjs` bounds every request (10 s) and the whole run
+  (30 s), runs the checks concurrently, and exits non-zero on a silent host
+  instead of hanging.
+- `grapheway audit` no longer grades a graph with no content as ready: the graph
+  check requires two linked page nodes or a manifest section with an item, and a
+  contentless surface is capped at 69 (grade C). The AI policy is split into
+  "declared" and "retrieval allowed", so blocking every retrieval crawler fails
+  the readiness check while a training block is reported as information.
+- A probe graph with zero pages no longer claims snapshot provenance.
+
+Sites that read `A` on an empty graph will drop. That is the fix.
+
+### Day-3 batch — serving origin, hosted demo, SSRF (BUG-05, 07, 08, 10)
+
+#### Added
+- `serveOrigin` option and `setServeOrigin()` on `createGrapheway`. The gateway
+  and probed snapshots use their own origin for discovery, the manifest and the
+  SSE endpoint event. `site.url` stays the site's identity, and mounted sites
+  are unchanged (the option defaults to `config.url`).
+
+#### Fixed
+- Hosted demo: `/graph/v1` and `/mcp` share a 30/min per-IP budget and return
+  `429` with `retry-after`; the bucket map is bounded. Health, discovery, the
+  manifest and `OPTIONS` stay unrated.
+- Hosted demo: a target that fetched no page returns `502` with the URL and
+  reason instead of a `200` one-node graph, and is not cached. Same rule as
+  `probe` (BUG-01); the demo cannot present a graph of nothing as success.
+- Hosted demo: `/agent` serves a real manifest, discovery and health report
+  `GRAPHEWAY_VERSION`, and the health object points at the manifest.
+- Hosted demo SSRF guard: IPv6 loopback, ULA, link-local, IPv4-mapped and more
+  reserved IPv4 ranges are rejected, including the NAT64 well-known prefix
+  `64:ff9b::/96`; the markdown fallback never follows a redirect. The README now
+  states the guard is best effort and that Cloudflare's egress rules are the
+  primary control.
+- `gateway --probe` on a non-loopback bind resolves the target and refuses
+  private addresses; a loopback-only gateway can still probe an intranet.
+- `probe --port 0` and `gateway --port 0` ask the OS for an ephemeral port and
+  the banner prints the bound port instead of coercing `0` to `4321`.
+
 ## [0.3.0] - 2026-11-27
 
 Production controls, persistence, a protocol spec and a conformance suite.

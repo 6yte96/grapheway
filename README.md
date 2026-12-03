@@ -11,7 +11,7 @@
 [![CodeQL](https://github.com/6yte96/grapheway/actions/workflows/codeql.yml/badge.svg)](https://github.com/6yte96/grapheway/actions/workflows/codeql.yml)
 [![6yte96/grapheway MCP server](https://glama.ai/mcp/servers/6yte96/grapheway/badges/score.svg)](https://glama.ai/mcp/servers/6yte96/grapheway)
 
-**Current release:** [`v0.3.0`](https://github.com/6yte96/grapheway/releases/tag/v0.3.0) · [npm](https://www.npmjs.com/package/grapheway) · [version.json](https://6yte96.github.io/grapheway/version.json) · [changelog](https://github.com/6yte96/grapheway/blob/main/CHANGELOG.md)
+**Current release:** [`v0.3.2`](https://github.com/6yte96/grapheway/releases/tag/v0.3.2) · [npm](https://www.npmjs.com/package/grapheway) · [version.json](https://6yte96.github.io/grapheway/version.json) · [changelog](https://github.com/6yte96/grapheway/blob/main/CHANGELOG.md)
 
 Grapheway is an open, free way for a website to describe itself to AI agents.
 
@@ -235,10 +235,10 @@ No. `llms.txt` is a static, hand-written file. Grapheway is a live map with sear
 No. There is no telemetry. The adoption index is self-submitted and only checks each site's public agent card.
 
 **What about security?**
-The runtime is yours to control, and actions are opt-in. The hosted demo rejects private addresses, respects `robots.txt`, caps the number of pages and rate-limits requests.
+The runtime is yours to control, and actions are opt-in. The hosted demo applies a best-effort private-address guard, respects `robots.txt`, caps the number of pages, refuses cross-origin redirects and rate-limits the crawl routes. Cloudflare's egress rules are the primary control, not the guard.
 
 **Is it ready for production?**
-It is beta (`v0.3.0`). The core is small, tested and dependency-free. Read the [technical reference](https://github.com/6yte96/grapheway/blob/main/docs/technical-reference.md) before a large rollout.
+It is beta (`v0.3.2`). The core is small, tested and dependency-free. Read the [technical reference](https://github.com/6yte96/grapheway/blob/main/docs/technical-reference.md) before a large rollout.
 
 ---
 

@@ -204,6 +204,9 @@ describe("serveProbed (agents point at localhost)", () => {
     const discovery = await (await fetch(url + "/.well-known/agent")).json();
     expect(discovery.protocol).toBe("grapheway");
     expect(discovery.graph.nodes).toBeGreaterThan(0);
+    // The snapshot advertises the local surface, not the probed site (BUG-05).
+    expect(discovery.endpoints.manifest).toBe(`http://localhost:${port}/agent`);
+    expect(discovery.url).toBe(base);
 
     // Graph summary with provenance.
     const summary = await (await fetch(url + "/graph/v1")).json();

@@ -136,7 +136,11 @@ function createPushChannel() {
 
 /** Create the framework-agnostic runtime agent handler. */
 export function createGrapheway(config: GraphewayConfig, options: GraphewayOptions = {}) {
-  const manifest = buildManifest(config);
+  // Explicit serving origin: a gateway or a probed snapshot is not the site
+  // it holds. Undefined keeps the mounted-site behavior (endpoints at
+  // config.url, request Host for SSE).
+  let serveOrigin = options.serveOrigin ? trimTrailingSlashes(options.serveOrigin) : undefined;
+  let manifest = buildManifest(config, serveOrigin);
 
   // The live graph: starts from the config projection, then apps can push
   // GraphPatches at runtime (`patchGraph`). Subscribers (SSE, MCP, agents)
@@ -230,6 +234,9 @@ export function createGrapheway(config: GraphewayConfig, options: GraphewayOptio
 
   /** Resolve the origin from the request (for absolute URLs). */
   function originFor(req: AgentRequest): string {
+    // A gateway/probe surface knows its own origin; never let the Host header
+    // override it (T12). Mounted sites keep the Host fallback for compat.
+    if (serveOrigin) return serveOrigin;
     const forwarded = req.headers["x-forwarded-proto"];
     const host = req.headers["host"] ?? new URL(config.url).host;
     const proto = Array.isArray(forwarded) ? forwarded[0] : (forwarded ?? new URL(config.url).protocol.replace(":", ""));
@@ -357,7 +364,7 @@ export function createGrapheway(config: GraphewayConfig, options: GraphewayOptio
       match: (p) => p === "/.well-known/agent",
       handler: () =>
         json(200, {
-          ...buildDiscovery(config, liveGraph),
+          ...buildDiscovery(config, liveGraph, serveOrigin),
           // `custom` means an authorize hook gates at least some actions.
           auth: options.authorize ? "custom" : "open",
         }),
@@ -530,7 +537,19 @@ export function createGrapheway(config: GraphewayConfig, options: GraphewayOptio
     },
 
     /** The generated manifest (same as GET /agent). */
-    manifest,
+    get manifest(): ReturnType<typeof buildManifest> {
+      return manifest;
+    },
+
+    /**
+     * Point discovery, manifest and SSE endpoint URLs at the origin this
+     * surface is actually served from. Used by the gateway and `serveProbed`
+     * once the listening port is known. Idempotent.
+     */
+    setServeOrigin(origin: string): void {
+      serveOrigin = trimTrailingSlashes(origin);
+      manifest = buildManifest(config, serveOrigin);
+    },
 
     /**
      * The site's live knowledge graph (same data served at /graph/v1).

@@ -1,5 +1,5 @@
 import type { GraphewayConfig } from "../core/index.js";
-import { TRAINING_CRAWLERS, SEARCH_CRAWLERS } from "./agents.ts";
+import { TRAINING_CRAWLERS, SEARCH_CRAWLERS, USER_TRIGGERED } from "./agents.ts";
 
 /**
  * Build `/robots.txt` with an explicit AI-crawler policy.
@@ -47,4 +47,146 @@ export function buildRobotsTxt(config: GraphewayConfig): string {
 
   lines.push("Sitemap: " + new URL("/sitemap.xml", config.url).href);
   return lines.join("\n") + "\n";
+}
+
+// ── Reading the policy back ────────────────────────────────────────────────
+
+/** What a robots.txt actually says about AI crawlers, for the audit. */
+export interface RobotsPolicy {
+  /** robots.txt names at least one known AI crawler. */
+  declared: boolean;
+  /** A retrieval crawler (or the `*` fallback) may fetch `/`. */
+  retrievalAllowed: boolean;
+  /** At least one training crawler may not fetch `/`. */
+  trainingBlocked: boolean;
+  /** Retrieval crawlers explicitly allowed for `/`. */
+  allowedRetrieval: string[];
+  /** Retrieval crawlers blocked for `/`. */
+  blockedRetrieval: string[];
+  /** Training crawlers blocked for `/`. */
+  blockedTraining: string[];
+}
+
+/** Retrieval crawlers that put a site in AI answers. */
+const RETRIEVAL_AGENTS = ["OAI-SearchBot", "Claude-User"] as const;
+/** Training crawlers most sites want blocked while staying citable. */
+const TRAINING_AGENTS = ["GPTBot", "ClaudeBot"] as const;
+const KNOWN_AI_TOKENS = new Set(
+  [...TRAINING_CRAWLERS, ...SEARCH_CRAWLERS, ...USER_TRIGGERED].map((crawler) => crawler.token.toLowerCase()),
+);
+
+interface RobotsGroup {
+  agents: string[];
+  rules: Array<{ allow: boolean; path: string }>;
+}
+
+function parseGroups(text: string): RobotsGroup[] {
+  const groups: RobotsGroup[] = [];
+  let current: RobotsGroup | undefined;
+  for (const rawLine of text.split("\n")) {
+    const hash = rawLine.indexOf("#");
+    const line = (hash === -1 ? rawLine : rawLine.slice(0, hash)).trim();
+    if (!line) continue;
+    const colon = line.indexOf(":");
+    if (colon < 0) continue;
+    const key = line.slice(0, colon).trim().toLowerCase();
+    const value = line.slice(colon + 1).trim();
+    if (key === "user-agent") {
+      // Consecutive user-agent lines share one group; a rule after them
+      // closes the group, so the next user-agent starts a new one.
+      if (!current || current.rules.length > 0) {
+        current = { agents: [], rules: [] };
+        groups.push(current);
+      }
+      current.agents.push(value.toLowerCase());
+    } else if (key === "allow" || key === "disallow") {
+      current?.rules.push({ allow: key === "allow", path: value });
+    }
+  }
+  return groups;
+}
+
+/** 0 for `*`; the token length for a name/prefix match; -1 for no match. */
+function groupWeight(group: RobotsGroup, agent: string): number {
+  const name = agent.toLowerCase();
+  let best = -1;
+  for (const raw of group.agents) {
+    const token = raw.trim().toLowerCase();
+    if (!token) continue;
+    if (token === "*") {
+      best = Math.max(best, 0);
+    } else if (token === name) {
+      return token.length + 1000;
+    } else if (name.startsWith(token)) {
+      best = Math.max(best, token.length);
+    }
+  }
+  return best;
+}
+
+/** Rules from the most specific group(s) that name this agent. */
+function rulesFor(groups: RobotsGroup[], agent: string): RobotsGroup["rules"] {
+  const weights = groups.map((group) => groupWeight(group, agent));
+  const best = weights.reduce((max, weight) => Math.max(max, weight), -1);
+  if (best < 0) return [];
+  const rules: RobotsGroup["rules"] = [];
+  for (let i = 0; i < groups.length; i++) {
+    if (weights[i] === best) rules.push(...groups[i]!.rules);
+  }
+  return rules;
+}
+
+/** Prefix/wildcard match, enough for the `Disallow: /` family of rules. */
+function matchesRule(rulePath: string, path: string): boolean {
+  if (!rulePath) return false;
+  const star = rulePath.indexOf("*");
+  const prefix = star === -1 ? rulePath : rulePath.slice(0, star);
+  if (!prefix || prefix === "/") return true;
+  return path.startsWith(prefix);
+}
+
+/** May this agent fetch `path`? Longest match wins; a tie allows. */
+function allowedFor(groups: RobotsGroup[], agent: string, path = "/"): boolean {
+  let bestLength = -1;
+  let allowed = true;
+  for (const rule of rulesFor(groups, agent)) {
+    if (!matchesRule(rule.path, path)) continue;
+    const length = rule.path.length;
+    if (length > bestLength || (length === bestLength && rule.allow)) {
+      bestLength = length;
+      allowed = rule.allow;
+    }
+  }
+  return bestLength === -1 ? true : allowed;
+}
+
+/**
+ * Read a robots.txt as a readiness signal, not as a full robots engine.
+ * "Declared" and "retrieval allowed" are separate questions: a site can
+ * name GPTBot and ClaudeBot (declared) and still block every retrieval
+ * crawler (not ready), or allow `*` and block training bots (ready).
+ */
+export function analyzeRobotsPolicy(text: string): RobotsPolicy {
+  const groups = parseGroups(text);
+  const allowedRetrieval = RETRIEVAL_AGENTS.filter((agent) => allowedFor(groups, agent));
+  const blockedRetrieval = RETRIEVAL_AGENTS.filter((agent) => !allowedFor(groups, agent));
+  const blockedTraining = TRAINING_AGENTS.filter((agent) => !allowedFor(groups, agent));
+  const declared = groups.some((group) =>
+    group.agents.some((raw) => {
+      const token = raw.trim().toLowerCase();
+      if (!token || token === "*") return false;
+      for (const known of KNOWN_AI_TOKENS) {
+        if (token === known || token.startsWith(known)) return true;
+      }
+      return false;
+    }),
+  );
+  return {
+    declared,
+    retrievalAllowed: allowedRetrieval.length > 0,
+    trainingBlocked: blockedTraining.length > 0,
+    allowedRetrieval: [...allowedRetrieval],
+    blockedRetrieval: [...blockedRetrieval],
+    blockedTraining: [...blockedTraining],
+  };
 }
