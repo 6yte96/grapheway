@@ -20,12 +20,40 @@
  * `String.raw` template (the browser receives it verbatim).
  */
 
-export const VIEWER_HTML = String.raw`<!doctype html>
+/**
+ * Options for a mounted viewer. The hosted demo passes a target URL so the
+ * page can fetch `<api>/graph/v1/*?url=<target>` instead of the site's own
+ * graph; the local surfaces pass nothing and keep the same-origin default.
+ */
+import {
+  HOSTED_CSS,
+  HOSTED_CREDIT,
+  HOSTED_EXTRA,
+  HOSTED_HUD,
+  HOSTED_SCRIPT,
+} from "./hosted-viewer.js";
+
+export interface ViewerOptions {
+  /** API prefix; default is the origin the viewer is served from. */
+  api?: string;
+  /** Target site for the hosted demo; appended as `?url=` to every API call. */
+  target?: string;
+  /** Href for the "Open MCP" link; hidden when absent. */
+  mcp?: string;
+  /** Subscribe to `/graph/v1/events`; false for a static snapshot. */
+  events?: boolean;
+}
+
+const CONFIG_MARKER = "__GRAPHEWAY_VIEWER_CONFIG__";
+
+/** The raw page; `buildViewerHtml` injects the per-surface config. */
+const VIEWER_RAW = String.raw`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Graph Observatory · grapheway</title>
+<script id="gw-viewer-config" type="application/json">__GRAPHEWAY_VIEWER_CONFIG__</script>
 <style>
   :root {
     --bg: #0a0e15;
@@ -269,20 +297,21 @@ export const VIEWER_HTML = String.raw`<!doctype html>
 <body>
 
 <header class="hud">
-  <div class="brand"><b>Grapheway</b><span>graph observatory</span></div>
+  <div class="brand"><b>Grapheway</b><span id="sTarget">graph observatory</span></div>
   <div class="stats">
     <div class="stat"><i>Nodes</i><b id="sNodes">—</b></div>
     <div class="stat"><i>Edges</i><b id="sEdges">—</b></div>
     <div class="stat"><i>Version</i><b id="sVersion" class="amber">0</b></div>
   </div>
   <div class="search">
-    <input id="q" type="search" placeholder="Search the graph…" autocomplete="off" spellcheck="false">
+    <input id="q" type="search" placeholder="Search the graph…" aria-label="Search the graph" autocomplete="off" spellcheck="false">
     <div class="results" id="qResults"></div>
   </div>
   <button class="tbtn" id="btnPath">Path</button>
   <button class="tbtn" id="btnLabels">Labels</button>
   <button class="tbtn" id="btnFilters">Legend</button>
   <button class="tbtn" id="btnExport">Export</button>
+  <a class="tbtn" id="btnMcp" href="#" target="_blank" rel="noopener noreferrer" style="display:none;text-decoration:none">Open MCP</a>
   <div class="live"><span class="dot" id="dot"></span><span id="liveTxt">CONNECTING</span></div>
 </header>
 
@@ -357,9 +386,23 @@ export const VIEWER_HTML = String.raw`<!doctype html>
   var selected = null;
   var siteInfo = null;
   var nodeEls = {}, edgeEls = {};
-  // API root derived from the page URL: the viewer lives at <root>/graph, so
-  // strip the trailing "/graph" — every other endpoint hangs off the root.
-  var API = location.pathname.replace(/\/graph\/?$/, "").replace(/\/+$/, "");
+  // Per-surface config injected by the server. The default (mounted site) has
+  // no config: the API root is derived from the page URL, stripping the
+  // trailing "/graph". The hosted demo injects api, target, mcp and events,
+  // so every call carries the target and the MCP link points at it.
+  var CFG = {};
+  try {
+    var cfgEl = document.getElementById("gw-viewer-config");
+    CFG = cfgEl ? JSON.parse(cfgEl.textContent || "{}") : {};
+  } catch (e) { CFG = {}; }
+  var API = typeof CFG.api === "string"
+    ? CFG.api
+    : location.pathname.replace(/\/graph\/?$/, "").replace(/\/+$/, "");
+  var TARGET = typeof CFG.target === "string" ? CFG.target : "";
+  function api(path) {
+    if (!TARGET) return API + path;
+    return API + path + (path.indexOf("?") === -1 ? "?" : "&") + "url=" + encodeURIComponent(TARGET);
+  }
 
   // ── dom ────────────────────────────────────────────────────────────
   var svg = document.getElementById("svg");
@@ -633,8 +676,8 @@ export const VIEWER_HTML = String.raw`<!doctype html>
         "<div class=\"id\">" + esc(id) + "</div>";
     }
     Promise.all([
-      fetch(API + "/graph/v1/node?id=" + encodeURIComponent(id)).then(function (r) { return r.json(); }).catch(function () { return null; }),
-      fetch(API + "/graph/v1/edges?id=" + encodeURIComponent(id) + "&direction=both").then(function (r) { return r.json(); }).catch(function () { return null; })
+      fetch(api("/graph/v1/node?id=" + encodeURIComponent(id))).then(function (r) { return r.json(); }).catch(function () { return null; }),
+      fetch(api("/graph/v1/edges?id=" + encodeURIComponent(id) + "&direction=both")).then(function (r) { return r.json(); }).catch(function () { return null; })
     ]).then(function (res) {
       var node = res[0] || nd, nb = res[1];
       var props = "";
@@ -699,7 +742,7 @@ export const VIEWER_HTML = String.raw`<!doctype html>
   });
   function closeSearch() { qResults.classList.remove("open"); qResults.innerHTML = ""; }
   function runSearch(term) {
-    fetch(API + "/graph/v1/search?q=" + encodeURIComponent(term) + "&limit=8")
+    fetch(api("/graph/v1/search?q=" + encodeURIComponent(term) + "&limit=8"))
       .then(function (r) { return r.json(); })
       .then(function (d) {
         qResults.innerHTML = "";
@@ -747,7 +790,7 @@ export const VIEWER_HTML = String.raw`<!doctype html>
     });
   }
   function runPath(from, to) {
-    fetch(API + "/graph/v1/path?from=" + encodeURIComponent(from) + "&to=" + encodeURIComponent(to))
+    fetch(api("/graph/v1/path?from=" + encodeURIComponent(from) + "&to=" + encodeURIComponent(to)))
       .then(function (r) { return r.status === 200 ? r.json() : null; })
       .then(function (d) {
         if (!d) {
@@ -782,7 +825,7 @@ export const VIEWER_HTML = String.raw`<!doctype html>
 
   // ── export ─────────────────────────────────────────────────────────
   $("btnExport").addEventListener("click", function () {
-    fetch(API + "/graph/v1/graph")
+    fetch(api("/graph/v1/graph"))
       .then(function (r) { return r.json(); })
       .then(function (d) {
         var blob = new Blob([JSON.stringify(d, null, 2)], { type: "application/json" });
@@ -897,8 +940,11 @@ export const VIEWER_HTML = String.raw`<!doctype html>
 
   // ── realtime (SSE) ─────────────────────────────────────────────────
   function connect() {
+    // A hosted snapshot has no live stream: say so instead of retrying a
+    // route that does not exist on that surface.
+    if (CFG.events === false) { setLiveTxt("SNAPSHOT", false); return; }
     var es;
-    try { es = new EventSource(API + "/graph/v1/events"); }
+    try { es = new EventSource(api("/graph/v1/events")); }
     catch (e) { setLiveTxt("NO STREAM", false); return; }
     es.addEventListener("graph", function (ev) {
       var msg;
@@ -910,7 +956,7 @@ export const VIEWER_HTML = String.raw`<!doctype html>
   }
 
   function reload() {
-    fetch(API + "/graph/v1/graph")
+    fetch(api("/graph/v1/graph"))
       .then(function (r) { return r.json(); })
       .then(function (d) {
         nodes = d.nodes || []; edges = d.edges || []; version = d.version || 0;
@@ -982,9 +1028,18 @@ export const VIEWER_HTML = String.raw`<!doctype html>
   // ── boot ───────────────────────────────────────────────────────────
   function boot() {
     resize();
-    fetch(API + "/agent/info").then(function (r) { return r.json(); }).then(function (info) { siteInfo = info; })
+    if (TARGET) {
+      $("sTarget").textContent = TARGET;
+      document.title = "Graph Observatory · " + TARGET;
+    }
+    if (typeof CFG.mcp === "string" && CFG.mcp) {
+      var mcpLink = $("btnMcp");
+      mcpLink.href = CFG.mcp;
+      mcpLink.style.display = "";
+    }
+    fetch(api("/agent/info")).then(function (r) { return r.json(); }).then(function (info) { siteInfo = info; })
       .catch(function () {});
-    fetch(API + "/graph/v1/graph")
+    fetch(api("/graph/v1/graph"))
       .then(function (r) {
         if (r.status === 404) throw new Error("no graph endpoint");
         return r.json();
@@ -1016,3 +1071,55 @@ export const VIEWER_HTML = String.raw`<!doctype html>
 </script>
 </body>
 </html>`;
+
+/**
+ * Build the self-contained viewer for one surface. The config is injected as
+ * JSON (never interpolated into code), so the page stays a plain string and
+ * survives a browser bundle.
+ *
+ * The default (mounted-site) output is the untouched `VIEWER_RAW` page. A
+ * hosted surface (`target` or `mcp`) then layers on the designed chrome in
+ * `hosted-viewer.ts`: a scoped stylesheet, a richer HUD, zoom controls and
+ * progressive keyboard/touch support. The base engine is shared, so there is
+ * still one graph renderer.
+ */
+export function buildViewerHtml(options: ViewerOptions = {}): string {
+  const config = JSON.stringify(options).replace(/</g, "\\u003c");
+  // Use a function replacement: a target containing `$&` must not be read as
+  // a replacement pattern.
+  const defaultPage = VIEWER_RAW.replace(CONFIG_MARKER, () => config);
+  const hosted = Boolean(options.target || options.mcp);
+  if (!hosted) return defaultPage;
+
+  // Bun's transpiler turns non-ASCII template text into `\uXXXX` escapes, and
+  // `String.raw` keeps those six characters literal. In HTML/CSS that renders
+  // as "…"—so decode the static chrome only. The config is inserted after
+  // decoding, which keeps a `\u003c` target payload escaped.
+  const page = decodeTemplateEscapes(VIEWER_RAW).replace(CONFIG_MARKER, () => config);
+  return page
+    .replace("<body>", '<body class="gw-hosted gw-loading">')
+    .replace("</head>", '<link rel="icon" href="data:,"></head>')
+    .replace(
+      /<header class="hud">[\s\S]*?<\/header>/,
+      decodeTemplateEscapes(HOSTED_HUD),
+    )
+    .replace(/<a class="gw-credit"[\s\S]*?<\/a>/, decodeTemplateEscapes(HOSTED_CREDIT))
+    .replace("</style>", decodeTemplateEscapes(HOSTED_CSS) + "</style>")
+    .replace(
+      "</body>",
+      decodeTemplateEscapes(HOSTED_EXTRA) +
+        "<script>" +
+        decodeTemplateEscapes(HOSTED_SCRIPT) +
+        "</script></body>",
+    );
+}
+
+/** Turn the transpiler's literal `\uXXXX` sequences back into characters. */
+function decodeTemplateEscapes(text: string): string {
+  return text.replace(/\\u([0-9a-fA-F]{4})/g, (_match: string, hex: string) =>
+    String.fromCharCode(parseInt(hex, 16)),
+  );
+}
+
+/** The default, same-origin viewer served at `GET /graph` on a mounted site. */
+export const VIEWER_HTML = buildViewerHtml();

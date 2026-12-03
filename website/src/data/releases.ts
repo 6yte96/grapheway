@@ -10,6 +10,28 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    version: "v0.4.0",
+    date: "December 2026",
+    title: "Open the graph, budget the host",
+    tag: "PLATFORM",
+    summary:
+      "The hosted demo gets a real graph viewer, the full graph data surface and a fail-closed Free-plan budget, and the demo core moves behind one host-neutral adapter with a documented kill switch.",
+    points: [
+      "Viewer: `/graph?url=<site>` renders pages and links with search, a node drawer, path from the root, zoom and pan, and a copyable MCP client config. A cached target opens without a new crawl.",
+      "The page reports its state honestly: `SNAPSHOT` with the 10-minute cache note, plus loading, offline and empty states, and nothing animates under reduced motion.",
+      "Data routes on the demo, all with `?url=`: `/graph/v1/graph`, `/graph/v1/edges`, `/graph/v1/search`, `/graph/v1/path` and `/agent/info`, under the same SSRF, rate and cache rules.",
+      "`createHostedDemo(adapter)` runs the same core on any host from `name`, `clientIp`, `origin`, `clock`, `store`, `waitUntil` and `resolveHost`. The Cloudflare entry is 26 lines and the core reads no host global.",
+      "The budget is enforced before any fetch: 8 pages per crawl, depth 2, 3 concurrent, 8 s per fetch, a 15 s deadline, 300 crawls and 2,400 pages a day, 20 crawls per isolate, one crawl per target at a time, and a 60 s failure cache. Refusal is 503 with `retry-after`.",
+      "The demo now crawls 8 pages per target, down from 12, and a crawl that misses 15 s returns 503 instead of a partial graph. An empty crawl is still the named 502.",
+      "The root node id is `origin`. The old `origin/` id is a 404, and a site that links home gets one root fetch and one root node.",
+      "Fixed: BUG-18 atomic page reservation, BUG-19 deadline `retry-after`, BUG-20 duplicate root, BUG-21 async `DemoStore`.",
+      "Security: the SSRF guard is unchanged and re-proved, there is no new host and no paid plan, and `GRAPHEWAY_DEMO_DISABLED` returns 503 on every route.",
+      "Known issues: BUG-11 (P2, OpenAPI probes ignore `robots.txt`), BUG-12 (P3, robots wildcard rules can over-block) and BUG-17 (P3, the Worker `get_page` can serve the same-origin page for a cross-origin URL). No P0 or P1 is open.",
+      "Operator notes: BUG-22 keeps the raw `?url=` as the cache key, so a differently written URL can crawl the same site again. BUG-23, a trailing-dot host that slips past the SSRF check, is not reachable on this Cloudflare deploy; it is a hard gate before any Node or Bun entry. The budget is per isolate, not global.",
+    ],
+    href: "https://github.com/6yte96/grapheway/releases/tag/v0.4.0",
+  },
+  {
     version: "v0.3.2",
     date: "December 3, 2026",
     title: "Honest failures, verified demo",

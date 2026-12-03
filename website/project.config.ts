@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  * GRAPHEWAY LANDING PAGE CONFIGURATION
- * All content verified against the repository (v0.3.2).
+ * All content verified against the repository (v0.4.0).
  * See CONTENT_RULES.md: no dummy data, human phrasing, no chrome.
  * ============================================================================
  */
@@ -135,7 +135,7 @@ export const PROJECT_CONFIG: ProjectConfig = {
     ],
     url: "https://grapheway.6yte96.me/",
     author: "6yte96",
-    version: "v0.3.2 (Beta)",
+    version: "v0.4.0 (Beta)",
   },
   brand: {
     name: "grapheway",
@@ -152,7 +152,7 @@ export const PROJECT_CONFIG: ProjectConfig = {
     { id: "architecture", label: "Source" },
   ],
   hero: {
-    issueBadge: "v0.3.2",
+    issueBadge: "v0.4.0",
     titleLines: {
       before: "Agents Stop",
       highlight: "Scraping",
@@ -223,7 +223,7 @@ Use your own judgment for the environment and the project's existing conventions
   },
   telemetry: {
     label: "Registry Facts",
-    updatedText: "Verified against packages/grapheway, v0.3.2",
+    updatedText: "Verified against packages/grapheway, v0.4.0",
     stats: [
       { number: "0", label: "Runtime Dependencies" },
       { number: "14", label: "Agent Routes" },

@@ -5,6 +5,77 @@ All notable changes to Grapheway will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-03
+
+### Host-agnostic demo, Cloudflare parity, Free-plan budget
+
+#### Added
+- `deploy/demo-core/`: `createHostedDemo(adapter)` returns a Web-standard
+  `fetch(Request)`. One five-capability adapter (`clientIp`, `origin`, `clock`,
+  `store`, optional `waitUntil`/`resolveHost`) plus a name. The core reads no
+  environment, binding, process or host global; the Worker entry is 26 lines.
+- The cache now holds a serializable snapshot (`{graph, config, expiresAt}`),
+  never a live agent. Crawled page bodies are cached beside it for markdown
+  reads.
+- Cloudflare Worker env: `GRAPHEWAY_DEMO_ORIGIN` (pinned public origin; default
+  the current `workers.dev` URL), `GRAPHEWAY_DEMO_DAILY_CRAWLS` (300),
+  `GRAPHEWAY_DEMO_DAILY_PAGES` (2400), `GRAPHEWAY_DEMO_ISOLATE_CRAWLS` (20) and
+  `GRAPHEWAY_DEMO_DISABLED` (kill switch: `503` with `retry-after`).
+- Demo budget, fail-closed: 8 pages per crawl, depth 2, 3 concurrent fetches,
+  8 s per fetch, 15 s whole-crawl deadline, single-flight per target, 60 s
+  negative cache, 40 snapshots, per-isolate daily caps, `503` with `retry-after`
+  on exhaustion, and a store error treated as exhausted.
+- Adapter tests: the 17-test 0.3.2 Worker parity suite (including the five
+  BUG-16 node-route tests) now runs on a fake adapter, plus budget,
+  kill-switch, snapshot and env tests.
+- The `/graph/v1/node?url=<site>&id=<node-id>` route advertised by `/graph/v1`
+  is preserved in the core; it shares the per-IP budget and returns the same
+  node shape, 404 and named 502.
+
+#### Hosted demo — visual graph viewer
+
+- `GET /graph?url=<site>` serves a self-contained interactive viewer from the
+  same cached snapshot: pages and edges as a force layout, keyboard search, a
+  node drawer with properties, neighbors and the path from the root, zoom and
+  pan, and a copyable MCP client config.
+- The viewer reuses the existing engine (`buildViewerHtml` and `ViewerOptions`).
+  The mounted-site `VIEWER_HTML` stays byte-identical; only the hosted page gets
+  its own chrome and enhancement script.
+- New demo data routes, all taking `?url=<site>`: `/graph/v1/graph`,
+  `/graph/v1/edges`, `/graph/v1/search`, `/graph/v1/path` and `/agent/info`.
+  `/graph/v1` and `/graph/v1/node` keep their 0.3.2 shape.
+- The page reports `SNAPSHOT` with the 10-minute cache note, plus loading,
+  offline and empty states. It supports keyboard navigation, touch pan and
+  pinch, and reduced motion. A cached target never re-crawls.
+- The viewer page and its routes share the existing SSRF check before any
+  fetch, the 30/min per-client rate limit, the 8-page and 15 s crawl budget, the
+  60 s negative cache and the snapshot cache. Refusal is `503` with
+  `retry-after`; an empty crawl stays the named `502`.
+
+#### Changed
+- The hosted demo crawls **8** pages per target, down from 12.
+- The crawler's `maxPages` is now a hard cap: it reserves slots for in-flight
+  fetches instead of overshooting by up to `concurrency - 1`.
+- A crawl that misses the 15 s deadline returns `503` instead of a partial
+  graph. Empty crawls keep the named `502`.
+
+#### Fixed
+- BUG-18: page slots are reserved atomically before a crawl, so two concurrent
+  targets cannot spend the same page or overspend a daily page budget. Unused
+  slots are refunded.
+- BUG-19: a deadline refusal is not negative-cached. `retry-after` (15 s) and
+  the next refusal agree, instead of a `502` from the failure cache.
+- BUG-20: the crawler keys the root once (`origin`), so a nav link to `/` no
+  longer fetches and adds a second root node. Graph ids for the root lose the
+  trailing slash.
+- BUG-21: `DemoStore` accepts sync or async methods (`MaybePromise`), so the
+  shared-store seam typechecks. No runtime change.
+
+#### Notes
+- Cloudflare stays on Free. There is no shared counter, so every budget is per
+  isolate; this is not a global budget. The kill switch and account-usage
+  monitoring are the real controls. See `deploy/cloudflare-worker/README.md`.
+
 ## [0.3.2] - 2026-12-03
 
 ### Day-1 batch — probe and audit honesty (BUG-01, 02, 03, 04, 06)
