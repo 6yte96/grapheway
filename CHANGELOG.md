@@ -25,8 +25,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   8 s per fetch, 15 s whole-crawl deadline, single-flight per target, 60 s
   negative cache, 40 snapshots, per-isolate daily caps, `503` with `retry-after`
   on exhaustion, and a store error treated as exhausted.
-- Adapter tests: the 12-test Worker parity suite now runs on a fake adapter,
-  plus budget, kill-switch, snapshot and env tests.
+- Adapter tests: the 17-test 0.3.2 Worker parity suite (including the five
+  BUG-16 node-route tests) now runs on a fake adapter, plus budget,
+  kill-switch, snapshot and env tests.
+- The `/graph/v1/node?url=<site>&id=<node-id>` route advertised by `/graph/v1`
+  is preserved in the core; it shares the per-IP budget and returns the same
+  node shape, 404 and named 502.
 
 #### Changed
 - The hosted demo crawls **8** pages per target, down from 12.
