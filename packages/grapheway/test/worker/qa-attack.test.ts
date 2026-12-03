@@ -130,11 +130,11 @@ describe("QA: page-slot refunds", () => {
       expect(res.status).toBe(200);
       const day = dayWindow(h.now).key;
       const charged = Number(h.store.get(`budget:pages:${day}`, h.now) ?? 0);
-      // 4 unique pages land (root + p1..p3). The crawl makes 5 page fetches:
-      // a subpage's link back to "/" re-fetches the root (BUG-QA-2), but
-      // `pages` dedupes by key, so the charge stays accurate at 4.
+      // 4 unique pages land (root + p1..p3). The crawl makes exactly 4 page
+      // fetches: a subpage's link back to "/" maps to the already-fetched
+      // canonical root (BUG-20), so no slot is wasted on a duplicate fetch.
       expect(charged).toBe(4);
-      expect(stub.pageRequests().length).toBe(5);
+      expect(stub.pageRequests().length).toBe(4);
     } finally {
       stub.restore();
     }
@@ -425,31 +425,29 @@ describe("QA: store throw mid-crawl", () => {
   });
 });
 
-// ── Documented wart: duplicate root fetch / duplicate root node (pre-existing) ──
+// ── Single root fetch and node (BUG-20) ──
 
-describe("QA: duplicate root fetch (documented wart, pre-existing)", () => {
-  test("BUG-QA-2: a subpage linking back to / re-fetches the root and adds a duplicate root node", async () => {
+describe("QA: single root fetch and node (BUG-20)", () => {
+  test("a subpage linking back to / fetches the root once and keeps one root node", async () => {
     const stub = stubFetch(site(3));
     try {
       const h = makeHarness();
       const res = await h.demo.fetch(request("/graph/v1?url=https://site.example"));
       expect(res.status).toBe(200);
-      // The root is fetched twice: once as the crawl origin, once as the
-      // normalized "/" link from a subpage. Pre-existing in 0.3.2 (same
-      // normalize + queue code), but it wastes one of the 8 hard page slots
-      // and pollutes the graph with a second page node for the same URL.
+      // Every subpage links back to "/". The crawler canonicalizes the root
+      // path, so the home link maps to the already-queued root instead of a
+      // second `origin/` entry: one fetch, one page slot, one root node.
       const rootFetches = stub.calls.filter(
         (href) => new URL(href).pathname === "/" && href.startsWith("https://site.example"),
       ).length;
-      expect(rootFetches).toBe(2);
+      expect(rootFetches).toBe(1);
       const snapshot = h.store.get(`cache:https://site.example`, h.now) as {
         graph: { nodes: Array<{ id: string }> };
       };
-      const pageNodeIds = snapshot.graph.nodes
-        .filter((n) => n.id.startsWith("https://site.example") && !n.id.includes("#"))
-        .map((n) => n.id);
-      expect(pageNodeIds).toContain("https://site.example");
-      expect(pageNodeIds).toContain("https://site.example/");
+      const rootIds = snapshot.graph.nodes
+        .map((n) => n.id)
+        .filter((id) => id === "https://site.example" || id === "https://site.example/");
+      expect(rootIds).toEqual(["https://site.example"]);
     } finally {
       stub.restore();
     }
