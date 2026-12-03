@@ -487,6 +487,37 @@ describe("Netlify entry", () => {
       stub.restore();
     }
   });
+
+  test("a POST body survives the context.ip request rebuild", async () => {
+    const stub = stubFetch(site(2));
+    try {
+      const handler = createNetlifyHandler({
+        GRAPHEWAY_DEMO_ORIGIN: "https://pinned.example",
+        GRAPHEWAY_DEMO_RESOLVE: "off",
+      });
+      const res = await handler(
+        request("/mcp?url=https%3A%2F%2Fsite.example", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "initialize",
+            params: {
+              protocolVersion: "2025-03-26",
+              capabilities: {},
+              clientInfo: { name: "test", version: "1" },
+            },
+          }),
+        }),
+        { ip: "203.0.113.53" },
+      );
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as any).result).toBeDefined();
+    } finally {
+      stub.restore();
+    }
+  });
 });
 
 // ── Shared store: Upstash / Vercel KV ──
