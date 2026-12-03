@@ -450,9 +450,10 @@ describe("QA: single root fetch and node (BUG-20)", () => {
       // Every subpage links back to "/". The crawler canonicalizes the root
       // path, so the home link maps to the already-queued root instead of a
       // second `origin/` entry: one fetch, one page slot, one root node.
-      const rootFetches = stub.calls.filter(
-        (href) => new URL(href).pathname === "/" && href.startsWith("https://site.example"),
-      ).length;
+      const rootFetches = stub.calls.filter((href) => {
+        const url = new URL(href);
+        return url.pathname === "/" && url.origin === "https://site.example";
+      }).length;
       expect(rootFetches).toBe(1);
       const snapshot = h.store.get(`cache:https://site.example`, h.now) as {
         graph: { nodes: Array<{ id: string }> };
