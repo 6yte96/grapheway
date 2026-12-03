@@ -30,6 +30,7 @@ import {
 import { buildManifest } from "../../../packages/grapheway/src/core/manifest.ts";
 import { createGrapheway } from "../../../packages/grapheway/src/web/handler.ts";
 import { handleMcpMessage, type McpDeps } from "../../../packages/grapheway/src/web/mcp.ts";
+import { buildViewerHtml } from "../../../packages/grapheway/src/web/viewer.ts";
 import {
   adjustPages,
   consumeRate,
@@ -113,6 +114,26 @@ function text(body: string, status = 200, extra: Record<string, string> = {}): R
   });
 }
 
+/** The viewer is inline-only; it needs no third-party connect or script. */
+const VIEWER_CSP =
+  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
+  "connect-src 'self'; img-src 'self' data:; base-uri 'none'; " +
+  "form-action 'none'; frame-ancestors 'none'";
+
+/** The interactive graph viewer (self-contained HTML, zero dependencies). */
+function html(body: string, status = 200): Response {
+  return new Response(body, {
+    status,
+    headers: {
+      ...CORS,
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "content-security-policy": VIEWER_CSP,
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
+
 async function callAction(agent: Agent, name: string, args: Record<string, unknown>): Promise<unknown> {
   const res = await agent.handler({
     method: "POST",
@@ -171,6 +192,8 @@ function discoveryFor(origin: string) {
     endpoints: {
       manifest: `${origin}/agent`,
       graph: `${origin}/graph/v1?url=<site>`,
+      graphData: `${origin}/graph/v1/graph?url=<site>`,
+      viewer: `${origin}/graph?url=<site>`,
       mcp: `${origin}/mcp?url=<site>`,
       actions: `${origin}/mcp?url=<site>`,
     },
@@ -354,6 +377,36 @@ export function createHostedDemo(adapter: DemoAdapter): HostedDemo {
     }
   }
 
+  /**
+   * Serve a graph route from the snapshot. The demo's own `?url=` target is
+   * removed and every other query parameter is forwarded to the shared web
+   * handler, so the node/edges/search/path shapes stay the core contract.
+   */
+  async function proxySnapshotRoute(
+    target: string,
+    pathname: string,
+    params: URLSearchParams,
+  ): Promise<Response> {
+    const entry = entryFor(await loadSnapshot(target));
+    const forwarded = new URLSearchParams(params);
+    forwarded.delete("url");
+    const query = forwarded.toString();
+    const res = await entry.agent.handler({
+      method: "GET",
+      url: `${pathname}${query ? `?${query}` : ""}`,
+      headers: {},
+    });
+    return new Response(res.body, {
+      status: res.status,
+      headers: {
+        ...CORS,
+        ...res.headers,
+        "content-type": res.contentType,
+        "cache-control": "no-store",
+      },
+    });
+  }
+
   /** URL safety, including every DNS answer when the host resolves names. */
   async function isSafeTarget(raw: string): Promise<boolean> {
     if (!isSafeUrl(raw)) return false;
@@ -423,7 +476,17 @@ export function createHostedDemo(adapter: DemoAdapter): HostedDemo {
       return json(buildManifest(demoConfig(origin)));
     }
 
-    if (url.pathname === "/graph/v1" || url.pathname === "/graph/v1/node" || url.pathname === "/mcp") {
+    if (
+      url.pathname === "/graph" ||
+      url.pathname === "/graph/v1" ||
+      url.pathname === "/graph/v1/graph" ||
+      url.pathname === "/graph/v1/node" ||
+      url.pathname === "/graph/v1/edges" ||
+      url.pathname === "/graph/v1/search" ||
+      url.pathname === "/graph/v1/path" ||
+      url.pathname === "/agent/info" ||
+      url.pathname === "/mcp"
+    ) {
       let limit: { retryAfter: number } | null;
       try {
         limit = await limited(request);
@@ -437,6 +500,45 @@ export function createHostedDemo(adapter: DemoAdapter): HostedDemo {
           429,
           { "retry-after": String(limit.retryAfter) },
         );
+      }
+    }
+
+    // The human viewer: one self-contained HTML page backed by the same
+    // cached snapshot. It crawls only when the cache is cold.
+    if (url.pathname === "/graph") {
+      const target = url.searchParams.get("url") ?? "";
+      if (!(await isSafeTarget(target))) return json({ error: "Pass ?url=https://public-site.com" }, 400);
+      try {
+        await loadSnapshot(target);
+        return html(
+          buildViewerHtml({
+            target,
+            mcp: `${origin}/mcp?url=${encodeURIComponent(target)}`,
+            events: false,
+          }),
+        );
+      } catch (err) {
+        if (err instanceof EmptyProbeError) return json({ error: err.message }, 502);
+        return unavailableForCatch(err);
+      }
+    }
+
+    // The viewer's data calls. Same target contract, SSRF check, budget and
+    // cached snapshot as `/graph/v1`; the shared handler owns each shape.
+    if (
+      url.pathname === "/graph/v1/graph" ||
+      url.pathname === "/graph/v1/edges" ||
+      url.pathname === "/graph/v1/search" ||
+      url.pathname === "/graph/v1/path" ||
+      url.pathname === "/agent/info"
+    ) {
+      const target = url.searchParams.get("url") ?? "";
+      if (!(await isSafeTarget(target))) return json({ error: "Pass ?url=https://public-site.com" }, 400);
+      try {
+        return await proxySnapshotRoute(target, url.pathname, url.searchParams);
+      } catch (err) {
+        if (err instanceof EmptyProbeError) return json({ error: err.message }, 502);
+        return unavailableForCatch(err);
       }
     }
 
@@ -551,8 +653,14 @@ export function createHostedDemo(adapter: DemoAdapter): HostedDemo {
           "/health",
           "/.well-known/agent",
           "/agent",
+          "/graph?url=<site>",
           "/graph/v1?url=<site>",
+          "/graph/v1/graph?url=<site>",
           "/graph/v1/node?url=<site>&id=<node-id>",
+          "/graph/v1/edges?url=<site>&id=<node-id>",
+          "/graph/v1/search?url=<site>&q=<query>",
+          "/graph/v1/path?url=<site>&from=<id>&to=<id>",
+          "/agent/info?url=<site>",
           "/mcp?url=<site>",
         ],
         install: "npx grapheway init",

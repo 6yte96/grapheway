@@ -529,8 +529,14 @@ describe("QA: parity extras", () => {
       "/health",
       "/.well-known/agent",
       "/agent",
+      "/graph?url=<site>",
       "/graph/v1?url=<site>",
+      "/graph/v1/graph?url=<site>",
       "/graph/v1/node?url=<site>&id=<node-id>",
+      "/graph/v1/edges?url=<site>&id=<node-id>",
+      "/graph/v1/search?url=<site>&q=<query>",
+      "/graph/v1/path?url=<site>&from=<id>&to=<id>",
+      "/agent/info?url=<site>",
       "/mcp?url=<site>",
     ]);
     expect(body.install).toBe("npx grapheway init");

@@ -49,3 +49,29 @@ is per isolate on Cloudflare Free; this is not a global budget.
 
 A store throw, an exhausted budget, a missed deadline or the kill switch returns
 `503` with `retry-after`. A target that fetched no page returns a named `502`.
+
+## Routes
+
+| Route                                | Purpose |
+| ------------------------------------ | ------- |
+| `GET /graph?url=<site>`              | Human viewer: self-contained HTML, one cached snapshot |
+| `GET /graph/v1?url=<site>`           | Graph summary (existing 0.3.2 shape) |
+| `GET /graph/v1/graph?url=<site>`     | Full graph dump for the viewer |
+| `GET /graph/v1/node?url=<site>&id=`  | Node detail |
+| `GET /graph/v1/edges?url=<site>&id=` | Edges touching a node |
+| `GET /graph/v1/search?url=<site>&q=` | Ranked node search |
+| `GET /graph/v1/path?url=<site>&from=&to=` | Shortest path |
+| `GET /agent/info?url=<site>`         | Site info for the viewer drawer |
+| `POST /mcp?url=<site>`               | MCP surface |
+
+Every route uses the same target contract: `?url=`, the SSRF check before any
+fetch, the per-client rate limit, the 8-page/15 s crawl budget and the
+10-minute snapshot cache. A cached target does not crawl again, so opening or
+refreshing the viewer costs no page fetches.
+
+The viewer is the existing `packages/grapheway/src/web/viewer.ts` page with a
+small injected config (`api`, `target`, `mcp`, `events`). It stays a plain
+HTML/CSS/JS string: no `node:` import, no `process`, no `cf-` header and no
+module-level state, so the same core serves it on any host. Realtime SSE is
+disabled for the hosted snapshot (`events: false`); the page shows `SNAPSHOT`
+instead of reconnecting.
