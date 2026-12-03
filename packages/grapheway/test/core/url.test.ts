@@ -43,4 +43,20 @@ describe("isPrivateHost", () => {
       expect(isPrivateHost(host)).toBe(false);
     }
   });
+
+  test("strips a trailing dot before the private-name checks (BUG-23)", () => {
+    for (const host of [
+      "localhost.",
+      "metadata.google.internal.",
+      "metadata.google.",
+      "app.local.",
+      "service.internal.",
+      "LOCALHOST.",
+    ]) {
+      expect(isPrivateHost(host), host).toBe(true);
+    }
+    for (const host of ["example.com.", "site.example."]) {
+      expect(isPrivateHost(host), host).toBe(false);
+    }
+  });
 });
