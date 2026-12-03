@@ -114,6 +114,10 @@ async function fetchWithStatus(url: string, ctx: FetchContext): Promise<FetchOut
 
   const onOuterAbort = () => controller.abort();
   const onDeadline = () => controller.abort();
+  // The deadline can fire between two fetches: an already-aborted signal does
+  // not emit again, so abort now instead of waiting for a listener that will
+  // never run.
+  if (deadline.aborted || outer?.aborted) controller.abort();
   outer?.addEventListener("abort", onOuterAbort, { once: true });
   deadline.addEventListener("abort", onDeadline, { once: true });
   const timer = setTimeout(() => {
@@ -375,7 +379,10 @@ export async function crawlSite(origin: string, options: CrawlOptions = {}): Pro
           stats.skippedByDepth++;
           continue;
         }
-        if (pages.size >= maxPages) {
+        // Reserve a slot for every in-flight fetch, not only the pages that
+        // have already landed: with concurrency 3 the old check could overshoot
+        // maxPages by two and break a host's hard page budget.
+        if (pages.size + active >= maxPages) {
           stats.skippedByLimit++;
           continue;
         }
