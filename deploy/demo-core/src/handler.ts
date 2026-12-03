@@ -297,9 +297,12 @@ export function createHostedDemo(adapter: DemoAdapter): HostedDemo {
       await adjustPages(store, clock(), crawl.pages.size - pagesAllowed, call);
 
       // A crawl that ran out of time is a refusal, not a partial success.
+      // Do not negative-cache it: `retry-after` is the crawl deadline (15 s),
+      // while the negative cache lives 60 s, so a cached refusal would answer
+      // 502 for a minute after the header promised a retry. A retry re-crawls
+      // and gets the same honest 503 while the site is still slow.
       if (crawl.stats.aborted) {
         const message = `the site did not answer within the ${Math.round(budget.crawlDeadlineMs / 1000)}s crawl deadline`;
-        await writeNegative(key, message, clock());
         throw new DemoUnavailableError(message, Math.ceil(budget.crawlDeadlineMs / 1000));
       }
 
