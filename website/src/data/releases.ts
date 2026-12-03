@@ -11,7 +11,7 @@ export type Release = {
 export const releases: Release[] = [
   {
     version: "v0.3.2",
-    date: "December 2026",
+    date: "December 3, 2026",
     title: "Honest failures, verified demo",
     tag: "STABILITY",
     summary:
