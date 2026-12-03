@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `deploy/demo-core/`: `createHostedDemo(adapter)` returns a Web-standard
   `fetch(Request)`. One five-capability adapter (`clientIp`, `origin`, `clock`,
   `store`, optional `waitUntil`/`resolveHost`) plus a name. The core reads no
-  environment, binding, process or host global; the Worker entry is 25 lines.
+  environment, binding, process or host global; the Worker entry is 26 lines.
 - The cache now holds a serializable snapshot (`{graph, config, expiresAt}`),
   never a live agent. Crawled page bodies are cached beside it for markdown
   reads.
