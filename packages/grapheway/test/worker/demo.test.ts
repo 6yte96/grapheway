@@ -410,15 +410,20 @@ describe("BUG-16 — the node link advertised by /graph/v1 resolves", () => {
   });
 
   test("an empty crawl is the same named 502 as /graph/v1", async () => {
-    const { demo } = makeDemo();
-    const res = await demo.fetch(
-      request(
-        `/graph/v1/node?url=${encodeURIComponent("https://no-such-host-node-grapheway.invalid")}&id=root`,
-        { headers: ipHeader(24) },
-      ),
-    );
-    expect(res.status).toBe(502);
-    const body = (await res.json()) as any;
-    expect(String(body.error)).toMatch(/no pages/i);
+    const restore = stubDeadFetch();
+    try {
+      const { demo } = makeDemo();
+      const res = await demo.fetch(
+        request(
+          `/graph/v1/node?url=${encodeURIComponent("https://no-such-host-node-grapheway.invalid")}&id=root`,
+          { headers: ipHeader(24) },
+        ),
+      );
+      expect(res.status).toBe(502);
+      const body = (await res.json()) as any;
+      expect(String(body.error)).toMatch(/no pages/i);
+    } finally {
+      restore();
+    }
   }, 20_000);
 });
