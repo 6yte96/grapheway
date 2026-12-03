@@ -5,6 +5,41 @@ All notable changes to Grapheway will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### 0.4.0 — host-agnostic demo, Cloudflare parity, Free-plan budget
+
+#### Added
+- `deploy/demo-core/`: `createHostedDemo(adapter)` returns a Web-standard
+  `fetch(Request)`. One five-capability adapter (`clientIp`, `origin`, `clock`,
+  `store`, optional `waitUntil`/`resolveHost`) plus a name. The core reads no
+  environment, binding, process or host global; the Worker entry is 25 lines.
+- The cache now holds a serializable snapshot (`{graph, config, expiresAt}`),
+  never a live agent. Crawled page bodies are cached beside it for markdown
+  reads.
+- Cloudflare Worker env: `GRAPHEWAY_DEMO_ORIGIN` (pinned public origin; default
+  the current `workers.dev` URL), `GRAPHEWAY_DEMO_DAILY_CRAWLS` (300),
+  `GRAPHEWAY_DEMO_DAILY_PAGES` (2400), `GRAPHEWAY_DEMO_ISOLATE_CRAWLS` (20) and
+  `GRAPHEWAY_DEMO_DISABLED` (kill switch: `503` with `retry-after`).
+- Demo budget, fail-closed: 8 pages per crawl, depth 2, 3 concurrent fetches,
+  8 s per fetch, 15 s whole-crawl deadline, single-flight per target, 60 s
+  negative cache, 40 snapshots, per-isolate daily caps, `503` with `retry-after`
+  on exhaustion, and a store error treated as exhausted.
+- Adapter tests: the 12-test Worker parity suite now runs on a fake adapter,
+  plus budget, kill-switch, snapshot and env tests.
+
+#### Changed
+- The hosted demo crawls **8** pages per target, down from 12.
+- The crawler's `maxPages` is now a hard cap: it reserves slots for in-flight
+  fetches instead of overshooting by up to `concurrency - 1`.
+- A crawl that misses the 15 s deadline returns `503` instead of a partial
+  graph. Empty crawls keep the named `502`.
+
+#### Notes
+- Cloudflare stays on Free. There is no shared counter, so every budget is per
+  isolate; this is not a global budget. The kill switch and account-usage
+  monitoring are the real controls. See `deploy/cloudflare-worker/README.md`.
+
 ## [0.3.2] - 2026-12-03
 
 ### Day-1 batch — probe and audit honesty (BUG-01, 02, 03, 04, 06)
