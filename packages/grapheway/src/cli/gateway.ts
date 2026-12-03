@@ -18,9 +18,11 @@
 
 import { readFile, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { lookup as dnsLookup } from "node:dns/promises";
 import {
   GRAPHEWAY_INDEX,
   GRAPHEWAY_REPO,
+  isPrivateHost,
   type GraphewayConfig,
   type KnowledgeGraph,
   parseStoredGraph,
@@ -29,7 +31,7 @@ import {
 import { compatHandler } from "../compat/index.js";
 import { createGrapheway, toNodeHandler } from "../web/index.js";
 import { createProbeAgent, probeSite, summarizeProbe } from "../probe/index.js";
-import { positiveInt } from "./commands.ts";
+import { portInt, positiveInt } from "./commands.ts";
 import { loadConfig } from "./load-config.ts";
 
 export interface GatewayFlags {
@@ -68,7 +70,7 @@ export function parseGatewayFlags(args: string[]): GatewayFlags {
   let maxPages: number | undefined;
   for (let i = 0; i < args.length; i++) {
     const a = args[i] ?? "";
-    if (a === "--port" || a === "-p") port = positiveInt(args[++i], 4321) ?? 4321;
+    if (a === "--port" || a === "-p") port = portInt(args[++i], 4321) ?? 4321;
     else if (a === "--host") host = args[++i] ?? "127.0.0.1";
     else if (a === "--probe") probeUrl = args[++i];
     else if (a === "--config" || a === "-c") configPath = args[++i];
@@ -96,6 +98,57 @@ export function parseGatewayFlags(args: string[]): GatewayFlags {
 /** The exact `mcpServers` snippet agents paste into Claude/Cursor/VS Code. */
 export function mcpConfigJson(url: string): string {
   return JSON.stringify({ mcpServers: { grapheway: { url } } }, null, 2);
+}
+
+export interface DnsAddress {
+  address: string;
+  family: number;
+}
+
+/** Resolve every address for a hostname (injectable for tests). */
+export type LookupAll = (hostname: string) => Promise<DnsAddress[]>;
+
+const defaultLookup: LookupAll = async (hostname) => dnsLookup(hostname, { all: true });
+
+/** A gateway bound to loopback may probe an intranet; anything else may not. */
+function isLoopbackBind(host: string): boolean {
+  const h = host.toLowerCase();
+  return h === "127.0.0.1" || h === "localhost" || h === "::1";
+}
+
+/**
+ * Refuse a probe target that is, or resolves to, private space.
+ *
+ * Enforced only when the gateway is bound beyond loopback: a local-only
+ * gateway is allowed to probe an intranet by design, while a public one must
+ * not become an SSRF proxy. Node can resolve before `fetch`, so this checks
+ * every address the name resolves to. Workers cannot do this without a
+ * resolver service; the platform's egress rules are the primary control there.
+ */
+export async function assertPublicTarget(raw: string, lookupFn: LookupAll = defaultLookup): Promise<void> {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`invalid probe target "${raw}"`);
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error(`probe target must be http(s), got ${url.protocol}`);
+  }
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (isPrivateHost(host)) throw new Error(`refusing private probe target ${host}`);
+
+  const isIpLiteral = /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(":");
+  if (isIpLiteral) return;
+
+  let addresses: DnsAddress[];
+  try {
+    addresses = await lookupFn(host);
+  } catch (err) {
+    throw new Error(`could not resolve ${host}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  const blocked = addresses.find((entry) => isPrivateHost(entry.address));
+  if (blocked) throw new Error(`refusing ${host}: resolves to private address ${blocked.address}`);
 }
 
 /** Print the gateway surface banner shared by all source modes. */
@@ -130,16 +183,19 @@ export async function runGateway(flags: GatewayFlags): Promise<GatewayHandle> {
 
   let name: string;
   let handler: ReturnType<typeof createGrapheway>["handler"];
+  let serveAgent: ReturnType<typeof createGrapheway> | undefined;
   let compat: ReturnType<typeof compatHandler> | undefined;
   let refreshTimer: ReturnType<typeof setInterval> | undefined;
 
   if (probeUrl) {
     const origin = trimTrailingSlashes(probeUrl);
+    if (!isLoopbackBind(host)) await assertPublicTarget(origin);
     const result = await probeSite(origin, { maxDepth: flags.depth, maxPages: flags.maxPages });
     console.log("\n" + summarizeProbe(result) + "\n");
     const holder = createProbeAgent(origin, result);
     name = result.config.name;
     handler = holder.agent.handler;
+    serveAgent = holder.agent;
 
     const persist = async (snapshot: typeof result) => {
       if (!savePath) return;
@@ -158,6 +214,7 @@ export async function runGateway(flags: GatewayFlags): Promise<GatewayHandle> {
         if (refreshing) return;
         refreshing = true;
         try {
+          if (!isLoopbackBind(host)) await assertPublicTarget(origin);
           const next = await probeSite(origin, { maxDepth: flags.depth, maxPages: flags.maxPages });
           await persist(next);
           const version = holder.refresh(next);
@@ -177,6 +234,7 @@ export async function runGateway(flags: GatewayFlags): Promise<GatewayHandle> {
     compat = compatHandler(config);
     name = config.name;
     handler = agent.handler;
+    serveAgent = agent;
   } else {
     // --graph <file>: hold an exported graph.json ({ config, graph }).
     const raw = await readFile(graphPath!, "utf8");
@@ -189,6 +247,7 @@ export async function runGateway(flags: GatewayFlags): Promise<GatewayHandle> {
     const agent = createGrapheway(config, { graph: { builder: () => data.graph! } });
     name = config.name;
     handler = agent.handler;
+    serveAgent = agent;
   }
 
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
@@ -213,6 +272,9 @@ export async function runGateway(flags: GatewayFlags): Promise<GatewayHandle> {
   const address = server.address();
   const actualPort = typeof address === "object" && address ? address.port : port;
   const actualBase = `http://${host === "0.0.0.0" ? "localhost" : host}:${actualPort}`;
+  // The gateway holds a graph but is not the site: discovery/manifest/SSE must
+  // advertise this surface, not the crawled origin (BUG-05).
+  serveAgent?.setServeOrigin(actualBase);
   printBanner(name, actualBase, refreshTimer ? [`  refresh      every ${refreshHours}h (patches the live graph)`] : []);
 
   return {

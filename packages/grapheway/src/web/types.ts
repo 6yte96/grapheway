@@ -95,6 +95,13 @@ export interface GraphewayOptions {
   /** Custom path prefix (default `/`). */
   prefix?: string;
   /**
+   * The origin this surface is actually served from, when it is not the site
+   * itself (a gateway, a probed snapshot). Used for discovery, manifest and
+   * SSE endpoint URLs. Defaults to `config.url`, so mounted sites are
+   * unchanged. Host headers are never the primary source.
+   */
+  serveOrigin?: string;
+  /**
    * Gate every action call. Return `false` (or `{ allowed: false }`) to
    * refuse. Throw to fail with a specific status. Runs before the handler.
    */

@@ -40,9 +40,13 @@ export interface DiscoveryDoc {
 }
 
 /** Build the discovery document for a site + its graph. */
-export function buildDiscovery(config: GraphewayConfig, graph: KnowledgeGraph): DiscoveryDoc {
-  const m = buildManifest(config);
-  const base = trimTrailingSlashes(config.url);
+export function buildDiscovery(
+  config: GraphewayConfig,
+  graph: KnowledgeGraph,
+  serveOrigin?: string,
+): DiscoveryDoc {
+  const m = buildManifest(config, serveOrigin);
+  const base = trimTrailingSlashes(serveOrigin ?? config.url);
   return {
     protocol: "grapheway",
     version: GRAPHEWAY_VERSION,

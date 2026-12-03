@@ -4,6 +4,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mcpConfigJson, parseGatewayFlags, runGateway } from "../../src/cli/gateway.ts";
+import * as gatewayModule from "../../src/cli/gateway.ts";
+
+// Named through the namespace so a missing export fails these tests, not the
+// whole file, while the fix is red.
+const assertPublicTarget = gatewayModule.assertPublicTarget;
 
 // ── A fake legacy site for probe-mode ─────────────────────────────────────
 const HOME = `<html><head><title>Probe Me | Example</title>
@@ -63,6 +68,10 @@ describe("parseGatewayFlags", () => {
     const flags = parseGatewayFlags(["--probe", "https://x.example", "--save", "g.json"]);
     expect(flags.savePath).toBe("g.json");
   });
+
+  test("--port 0 is passed through for an ephemeral port", () => {
+    expect(parseGatewayFlags(["--graph", "g.json", "--port", "0"]).port).toBe(0);
+  });
 });
 
 describe("mcpConfigJson", () => {
@@ -81,6 +90,8 @@ describe("runGateway", () => {
       // Discovery + graph.
       const discovery = await (await fetch(url + "/.well-known/agent")).json();
       expect(discovery.protocol).toBe("grapheway");
+      expect(discovery.endpoints.manifest).toBe(url + "/agent");
+      expect(discovery.endpoints.mcp).toBe(url + "/mcp");
       const summary = await (await fetch(url + "/graph/v1")).json();
       expect(summary.nodes).toBeGreaterThan(0);
 
@@ -92,6 +103,7 @@ describe("runGateway", () => {
       // Agent manifest.
       const manifest = await (await fetch(url + "/agent")).json();
       expect(manifest.site.name).toContain("Probe Me");
+      expect(manifest.endpoints.manifest).toBe(url + "/agent");
     } finally {
       await gw.close();
     }
@@ -129,6 +141,7 @@ describe("runGateway", () => {
       try {
         const manifest = await (await fetch(url + "/agent")).json();
         expect(manifest.site.name).toBe("Gateway Config Site");
+        expect(manifest.endpoints.manifest).toBe(url + "/agent");
         const llms = await fetch(url + "/llms.txt");
         expect(llms.status).toBe(200);
         expect(await llms.text()).toContain("# Gateway Config Site");
@@ -171,5 +184,36 @@ describe("runGateway", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("BUG-10 — public-bound gateway refuses private targets", () => {
+  test("rejects a DNS name that resolves to loopback", async () => {
+    await expect(
+      assertPublicTarget("https://docs.example", async () => [{ address: "127.0.0.1", family: 4 }]),
+    ).rejects.toThrow(/private/i);
+  });
+
+  test("rejects literal private hosts without resolving", async () => {
+    let called = false;
+    await expect(
+      assertPublicTarget("http://127.0.0.1", async () => {
+        called = true;
+        return [];
+      }),
+    ).rejects.toThrow(/private/i);
+    expect(called).toBe(false);
+  });
+
+  test("accepts a public resolution", async () => {
+    await expect(
+      assertPublicTarget("https://docs.example", async () => [{ address: "93.184.216.34", family: 4 }]),
+    ).resolves.toBeUndefined();
+  });
+
+  test("runGateway refuses a private probe target when bound beyond loopback", async () => {
+    await expect(
+      runGateway({ port: 0, host: "0.0.0.0", probeUrl: "http://127.0.0.1:9" }),
+    ).rejects.toThrow(/private/i);
   });
 });

@@ -2,10 +2,15 @@ import { GRAPHEWAY_INSTALL, GRAPHEWAY_REPO } from "./attribution.ts";
 import { MANIFEST_VERSION, type AgentManifest, type GraphewayConfig } from "./types.ts";
 import { trimTrailingSlashes } from "./url.ts";
 
+/** Build an absolute URL at an explicit serving origin. */
+function absoluteAt(base: string, path: string): string {
+  const trimmed = trimTrailingSlashes(base);
+  return `${trimmed}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
 /** Build the absolute URL for a root-relative path. */
 export function absoluteUrl(config: GraphewayConfig, path: string): string {
-  const base = trimTrailingSlashes(config.url);
-  return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+  return absoluteAt(config.url, path);
 }
 
 const DEFAULT_ACTIONS: AgentManifest["actions"] = [
@@ -52,9 +57,15 @@ const DEFAULT_ACTIONS: AgentManifest["actions"] = [
 /**
  * Build the machine-readable agent manifest served at `/agent`
  * (also published as `agents.json`).
+ *
+ * `serveOrigin` is the origin this surface is actually reachable at — a
+ * gateway or a probed snapshot is not the site it holds. Defaults to
+ * `config.url`, so a mounted site is unchanged. The `site.url` field stays
+ * the site's identity; only endpoints move to the serving origin.
  */
-export function buildManifest(config: GraphewayConfig): AgentManifest {
-  const url = absoluteUrl(config, "/agent");
+export function buildManifest(config: GraphewayConfig, serveOrigin?: string): AgentManifest {
+  const base = serveOrigin ?? config.url;
+  const url = absoluteAt(base, "/agent");
   const sections = config.sections ?? [];
   const declared = config.actions ?? [];
   // Built-in actions first; app-declared actions override same-name built-ins.
@@ -85,15 +96,15 @@ export function buildManifest(config: GraphewayConfig): AgentManifest {
     },
     endpoints: {
       manifest: url,
-      info: absoluteUrl(config, "/agent/info"),
-      sections: absoluteUrl(config, "/agent/sections"),
-      actions: absoluteUrl(config, "/agent/actions"),
-      action: absoluteUrl(config, "/agent/action"),
-      llmsTxt: absoluteUrl(config, "/llms.txt"),
-      llmsFullTxt: absoluteUrl(config, "/llms-full.txt"),
-      mcp: absoluteUrl(config, "/mcp"),
-      robotsTxt: absoluteUrl(config, "/robots.txt"),
-      sitemap: absoluteUrl(config, "/sitemap.xml"),
+      info: absoluteAt(base, "/agent/info"),
+      sections: absoluteAt(base, "/agent/sections"),
+      actions: absoluteAt(base, "/agent/actions"),
+      action: absoluteAt(base, "/agent/action"),
+      llmsTxt: absoluteAt(base, "/llms.txt"),
+      llmsFullTxt: absoluteAt(base, "/llms-full.txt"),
+      mcp: absoluteAt(base, "/mcp"),
+      robotsTxt: absoluteAt(base, "/robots.txt"),
+      sitemap: absoluteAt(base, "/sitemap.xml"),
     },
     sections,
     actions,
