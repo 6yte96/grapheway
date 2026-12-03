@@ -99,27 +99,12 @@ export const shift = {
   titleAccent: "A graph cites.",
   lede:
     "An assistant that needs an answer still downloads the HTML, strips the markup, guesses what matters, and repeats for every page. Your site already knows its own structure. Grapheway lets it say so.",
-  trio: [
-    {
-      title: "Agents ask.",
-      text:
-        "No prompt engineering and no scraping. The agent finds your card and asks the graph in its own words.",
-      art: "ask",
-    },
-    {
-      title: "The graph answers.",
-      text:
-        "Typed nodes and edges. The agent walks pages, sections and actions instead of guessing at markup.",
-      art: "graph",
-    },
-    {
-      title: "The answer cites.",
-      text:
-        "The route and the snapshot travel with the answer, so a human can check the source in seconds.",
-      art: "cite",
-    },
+  compare: [
+    { old: "Downloads the HTML", next: "Asks for the graph" },
+    { old: "Strips the markup", next: "Reads typed nodes and edges" },
+    { old: "Guesses what matters", next: "Cites the path and the snapshot" },
+    { old: "Repeats for every page", next: "Crawls again on demand" },
   ],
-  cta: { label: "See a real probe", href: "#run" },
   receipt: [
     "The readiness index",
     "30 sites audited",
@@ -319,7 +304,7 @@ export const surface = {
       n: "06",
       name: "Runtime",
       description:
-        "Pure TypeScript with zero dependencies. Node, Bun, Deno and edge runtimes. Express, Hono, Next.js, node:http or a static host.",
+        "Pure TypeScript with zero dependencies. Node, Bun, Deno and edge runtimes. Express, Hono, Next.js, plain Node or a static host.",
       path: "src/web/adapters.ts",
       href: `${packageRoot}/src/web/adapters.ts`,
       tag: "0 runtime deps",
