@@ -3,6 +3,7 @@ import {
   createHostedDemo,
   createMemoryStore,
   dayWindow,
+  demoNegativeKey,
   type DemoAdapter,
   type DemoStore,
 } from "../../../../deploy/demo-core/src/index.ts";
@@ -454,25 +455,48 @@ describe("QA: single root fetch and node (BUG-20)", () => {
   });
 });
 
-// ── Documented wart: deadline retry-after vs the 60 s negative cache ──
+// ── Deadline refusal contract (BUG-19) ──
 
-describe("QA: deadline refusal windows (documented wart)", () => {
-  test("after the deadline retry-after expires, a retry answers 502 from the 60 s negative cache", async () => {
-    const stub = stubFetch(site(8, 200));
+describe("QA: deadline refusal contract (BUG-19)", () => {
+  test("the deadline 503 retry-after and the next response agree; no negative cache", async () => {
+    // Robots and OpenAPI probes answer at once; only the pages are slow, so the
+    // crawl reaches a page fetch before the 50 ms deadline.
+    const slowPages: FakeSite = async (url, init) => {
+      const path = url.pathname;
+      if (path === "/robots.txt") return new Response("User-agent: *\nAllow: /\n");
+      if (path !== "/" && !/^\/p\d+$/.test(path)) return new Response("", { status: 404 });
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, 200);
+        init?.signal?.addEventListener(
+          "abort",
+          () => {
+            clearTimeout(timer);
+            reject(new DOMException("aborted", "AbortError"));
+          },
+          { once: true },
+        );
+      });
+      return new Response(htmlPage("Home", ["/p1"]), { headers: { "content-type": "text/html" } });
+    };
+    const stub = stubFetch(slowPages);
     try {
       const h = makeHarness({ budget: { crawlDeadlineMs: 50, negativeTtlMs: 60_000 } });
       const first = await h.demo.fetch(request("/graph/v1?url=https://site.example"));
       expect(first.status).toBe(503);
       const retryAfter = first.headers.get("retry-after");
       expect(retryAfter).toMatch(/^\d+$/);
+      const fetchesAfterFirst = stub.pageRequests().length;
+      // A deadline is a refusal, not a site that fetched nothing: it must not
+      // write a negative-cache entry, so `retry-after` promises a real retry.
+      expect(h.store.get(demoNegativeKey("https://site.example"), h.now)).toBeUndefined();
+
       h.advance((Number(retryAfter) + 1) * 1000);
       const retry = await h.demo.fetch(request("/graph/v1?url=https://site.example"));
-      // P3 wart, recorded as-is: retry-after promised a retry is possible, but
-      // the negative cache answers 502 for the rest of its 60 s window.
-      expect(retry.status).toBe(502);
-      h.advance(60_000);
-      const afterNegative = await h.demo.fetch(request("/graph/v1?url=https://site.example"));
-      expect(afterNegative.status).toBe(503); // the site is still slow
+      // The retry actually runs (a new fetch, not a cached 502) and reaches the
+      // same honest 503 while the site is still slow.
+      expect(retry.status).toBe(503);
+      expect(retry.headers.get("retry-after")).toBe(retryAfter);
+      expect(stub.pageRequests().length).toBeGreaterThan(fetchesAfterFirst);
     } finally {
       stub.restore();
     }
