@@ -25,6 +25,14 @@
  * page can fetch `<api>/graph/v1/*?url=<target>` instead of the site's own
  * graph; the local surfaces pass nothing and keep the same-origin default.
  */
+import {
+  HOSTED_CSS,
+  HOSTED_CREDIT,
+  HOSTED_EXTRA,
+  HOSTED_HUD,
+  HOSTED_SCRIPT,
+} from "./hosted-viewer.js";
+
 export interface ViewerOptions {
   /** API prefix; default is the origin the viewer is served from. */
   api?: string;
@@ -1068,10 +1076,49 @@ const VIEWER_RAW = String.raw`<!doctype html>
  * Build the self-contained viewer for one surface. The config is injected as
  * JSON (never interpolated into code), so the page stays a plain string and
  * survives a browser bundle.
+ *
+ * The default (mounted-site) output is the untouched `VIEWER_RAW` page. A
+ * hosted surface (`target` or `mcp`) then layers on the designed chrome in
+ * `hosted-viewer.ts`: a scoped stylesheet, a richer HUD, zoom controls and
+ * progressive keyboard/touch support. The base engine is shared, so there is
+ * still one graph renderer.
  */
 export function buildViewerHtml(options: ViewerOptions = {}): string {
   const config = JSON.stringify(options).replace(/</g, "\\u003c");
-  return VIEWER_RAW.replace(CONFIG_MARKER, config);
+  // Use a function replacement: a target containing `$&` must not be read as
+  // a replacement pattern.
+  const defaultPage = VIEWER_RAW.replace(CONFIG_MARKER, () => config);
+  const hosted = Boolean(options.target || options.mcp);
+  if (!hosted) return defaultPage;
+
+  // Bun's transpiler turns non-ASCII template text into `\uXXXX` escapes, and
+  // `String.raw` keeps those six characters literal. In HTML/CSS that renders
+  // as "…"—so decode the static chrome only. The config is inserted after
+  // decoding, which keeps a `\u003c` target payload escaped.
+  const page = decodeTemplateEscapes(VIEWER_RAW).replace(CONFIG_MARKER, () => config);
+  return page
+    .replace("<body>", '<body class="gw-hosted gw-loading">')
+    .replace("</head>", '<link rel="icon" href="data:,"></head>')
+    .replace(
+      /<header class="hud">[\s\S]*?<\/header>/,
+      decodeTemplateEscapes(HOSTED_HUD),
+    )
+    .replace(/<a class="gw-credit"[\s\S]*?<\/a>/, decodeTemplateEscapes(HOSTED_CREDIT))
+    .replace("</style>", decodeTemplateEscapes(HOSTED_CSS) + "</style>")
+    .replace(
+      "</body>",
+      decodeTemplateEscapes(HOSTED_EXTRA) +
+        "<script>" +
+        decodeTemplateEscapes(HOSTED_SCRIPT) +
+        "</script></body>",
+    );
+}
+
+/** Turn the transpiler's literal `\uXXXX` sequences back into characters. */
+function decodeTemplateEscapes(text: string): string {
+  return text.replace(/\\u([0-9a-fA-F]{4})/g, (_match: string, hex: string) =>
+    String.fromCharCode(parseInt(hex, 16)),
+  );
 }
 
 /** The default, same-origin viewer served at `GET /graph` on a mounted site. */
