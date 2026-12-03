@@ -1,0 +1,120 @@
+/**
+ * The Free-plan resource budget, enforced in the core before any fetch.
+ *
+ * On Cloudflare Free there is no shared counter, so every counter here is
+ * per isolate. The 300/day crawl and 2,400/day page numbers bound an isolate;
+ * they are not a global budget, and the docs must say so. A true global
+ * budget needs a shared store (0.5.0 and later).
+ *
+ * Fail-closed: a denied request or a failed store call returns 503 with a
+ * `retry-after`; it never degrades into an uncounted crawl.
+ */
+
+import { DemoUnavailableError } from "./errors.ts";
+import type { DemoBudget, DemoStore } from "./types.ts";
+
+/** Every budget field, resolved. `Required` on the interface above. */
+export type ResolvedBudget = Required<DemoBudget>;
+
+/** ADR-003 §4 values. The 8-page cap replaces 0.3.2's 12. */
+export const DEFAULT_BUDGET: ResolvedBudget = Object.freeze({
+  dailyCrawls: 300,
+  dailyPages: 2_400,
+  isolateCrawls: 20,
+  pagesPerCrawl: 8,
+  maxDepth: 2,
+  concurrency: 3,
+  fetchTimeoutMs: 8_000,
+  crawlDeadlineMs: 15_000,
+  negativeTtlMs: 60_000,
+  cacheTtlMs: 600_000,
+  cacheEntries: 40,
+  rateLimit: 30,
+  rateWindowMs: 60_000,
+  rateEntries: 5_000,
+});
+
+/** A guarded store call: converts any store throw into a 503. */
+export type StoreCall = <T>(work: () => T | Promise<T>) => Promise<T>;
+
+/** The UTC day window and the seconds until it resets. */
+export function dayWindow(now: number): { key: string; resetAt: number; retryAfter: number } {
+  const date = new Date(now);
+  const start = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+  const resetAt = start + 86_400_000;
+  return {
+    key: new Date(start).toISOString().slice(0, 10),
+    resetAt,
+    retryAfter: Math.max(1, Math.ceil((resetAt - now) / 1000)),
+  };
+}
+
+/**
+ * Reserve one crawl and its page allowance; returns the hard page cap.
+ *
+ * The page check runs first so a full page budget does not spend a crawl
+ * counter. Counters increment before their limit is compared, so a refusal is
+ * sticky for the rest of the window. The page allowance is charged up front
+ * and refunded by `adjustPages` after the crawl, so two concurrent targets
+ * cannot both spend the last page slot.
+ */
+export async function reserveCrawl(
+  store: DemoStore,
+  budget: ResolvedBudget,
+  now: number,
+  call: StoreCall,
+): Promise<number> {
+  const day = dayWindow(now);
+  const pagesUsed = Number((await call(() => store.get(`budget:pages:${day.key}`, now))) ?? 0);
+  if (pagesUsed >= budget.dailyPages) {
+    throw new DemoUnavailableError("daily page budget exhausted", day.retryAfter);
+  }
+
+  const crawls = Number(
+    await call(() => store.incr(`budget:crawls:${day.key}`, 1, now, day.resetAt)),
+  );
+  if (crawls > budget.dailyCrawls) {
+    throw new DemoUnavailableError("daily crawl budget exhausted", day.retryAfter);
+  }
+
+  const isolate = Number(
+    await call(() => store.incr(`budget:isolate:${day.key}`, 1, now, day.resetAt)),
+  );
+  if (isolate > budget.isolateCrawls) {
+    throw new DemoUnavailableError("per-isolate crawl cap reached", day.retryAfter);
+  }
+
+  const allowed = Math.min(budget.pagesPerCrawl, budget.dailyPages - pagesUsed);
+  await call(() => store.incr(`budget:pages:${day.key}`, allowed, now, day.resetAt));
+  return allowed;
+}
+
+/** Apply a signed page delta: negative refunds pages the crawl did not use. */
+export async function adjustPages(
+  store: DemoStore,
+  now: number,
+  delta: number,
+  call: StoreCall,
+): Promise<void> {
+  if (delta === 0) return;
+  const day = dayWindow(now);
+  await call(() => store.incr(`budget:pages:${day.key}`, delta, now, day.resetAt));
+}
+
+/**
+ * 30 requests per client per fixed minute, shared by every expensive route.
+ * Uses the store's atomic increment so a shared store can enforce the same
+ * rule exactly.
+ */
+export async function consumeRate(
+  store: DemoStore,
+  budget: ResolvedBudget,
+  client: string,
+  now: number,
+  call: StoreCall,
+): Promise<{ limited: boolean; retryAfter: number }> {
+  const reset = now + budget.rateWindowMs;
+  const count = Number(await call(() => store.incr(`rate:${client}`, 1, now, reset)));
+  if (count <= budget.rateLimit) return { limited: false, retryAfter: 0 };
+  return { limited: true, retryAfter: Math.max(1, Math.ceil((reset - now) / 1000)) };
+}

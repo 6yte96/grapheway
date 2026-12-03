@@ -1,0 +1,531 @@
+/**
+ * The hosted demo core: one implementation, any host.
+ *
+ * `createHostedDemo(adapter)` returns a Web-standard `fetch(Request)`. It
+ * probes a target site (same-origin, robots-aware, budgeted), builds the
+ * knowledge graph and serves the grapheway MCP surface for that URL.
+ *
+ * The core reads no environment, bindings, process or host global. Every
+ * host-specific detail arrives through the adapter. The only globals used are
+ * Web standards the runtime must already provide: `fetch`, `Request`,
+ * `Response`, `URL` and `crypto`.
+ */
+
+import {
+  crawlSite,
+  type CrawlResult,
+} from "../../../packages/grapheway/src/probe/crawler.ts";
+import {
+  buildFromCrawl,
+  emptyProbeReason,
+} from "../../../packages/grapheway/src/probe/graph.ts";
+import { htmlToMarkdown } from "../../../packages/grapheway/src/probe/html.ts";
+import {
+  GRAPHEWAY_VERSION,
+  isPrivateHost,
+  trimTrailingSlashes,
+  type GraphewayConfig,
+  type KnowledgeGraph,
+} from "../../../packages/grapheway/src/core/index.ts";
+import { buildManifest } from "../../../packages/grapheway/src/core/manifest.ts";
+import { createGrapheway } from "../../../packages/grapheway/src/web/handler.ts";
+import { handleMcpMessage, type McpDeps } from "../../../packages/grapheway/src/web/mcp.ts";
+import {
+  adjustPages,
+  consumeRate,
+  dayWindow,
+  DEFAULT_BUDGET,
+  reserveCrawl,
+  type ResolvedBudget,
+  type StoreCall,
+} from "./budget.ts";
+import { DemoUnavailableError, EmptyProbeError } from "./errors.ts";
+import { bareHost, isSafeUrl } from "./ssrf.ts";
+import { createMemoryStore } from "./store.ts";
+import type {
+  DemoAdapter,
+  DemoStore,
+  HostedDemo,
+  ProbeSnapshot,
+} from "./types.ts";
+
+const SERVICE_NAME = "Grapheway Hosted MCP";
+const SERVICE_TAGLINE = "Any website as a live graph — zero install.";
+const SERVICE_SUMMARY =
+  "A hosted grapheway MCP endpoint. Pass ?url=<site> to probe any public website into a live knowledge graph and use it as an MCP server. Same-origin crawl, robots.txt respected, 8-page budget, 10-minute cache. No account, no tracking.";
+
+const CORS: Record<string, string> = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-headers": "content-type, mcp-session-id, x-grapheway-url",
+  "access-control-expose-headers": "mcp-session-id, x-grapheway-target",
+};
+
+/** Cache key for one target. Exported so tests can inspect the snapshot. */
+export function demoCacheKey(target: string): string {
+  return `cache:${trimTrailingSlashes(target)}`;
+}
+
+/** Negative-cache key for one target. */
+export function demoNegativeKey(target: string): string {
+  return `neg:${trimTrailingSlashes(target)}`;
+}
+
+/**
+ * Page-body key for one crawled page.
+ *
+ * The snapshot is graph + config only; the crawled HTML that backs markdown
+ * reads is cached beside it, TTL-aligned, in the same in-process store. A
+ * shared store must not persist these values (0.5.0): KV size limits.
+ */
+export function demoPageKey(target: string, path: string): string {
+  return `page:${trimTrailingSlashes(target)}:${path}`;
+}
+
+type Agent = ReturnType<typeof createGrapheway>;
+
+interface ProbeEntry {
+  agent: Agent;
+  graph: KnowledgeGraph;
+}
+
+function json(data: unknown, status = 200, extra: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(data, null, 2), {
+    status,
+    headers: {
+      ...CORS,
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      ...extra,
+    },
+  });
+}
+
+function text(body: string, status = 200, extra: Record<string, string> = {}): Response {
+  return new Response(body, {
+    status,
+    headers: {
+      ...CORS,
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": "no-store",
+      ...extra,
+    },
+  });
+}
+
+async function callAction(agent: Agent, name: string, args: Record<string, unknown>): Promise<unknown> {
+  const res = await agent.handler({
+    method: "POST",
+    url: "/agent/action",
+    headers: { "content-type": "application/json" },
+    body: { name, arguments: args },
+  });
+  const data = JSON.parse(res.body) as { ok?: boolean; result?: unknown; error?: string };
+  if (!data.ok) throw new Error(data.error ?? `Action ${name} failed`);
+  return data.result;
+}
+
+function depsFor(entry: ProbeEntry): McpDeps {
+  return {
+    manifest: entry.agent.manifest,
+    graph: entry.graph,
+    runAction: (name, args) => callAction(entry.agent, name, args),
+    readNode: async (id) => {
+      try {
+        const page = await callAction(entry.agent, "get_page", { url: id });
+        if (typeof page === "string") return page;
+      } catch {
+        // fall through
+      }
+      const res = await entry.agent.handler({
+        method: "GET",
+        url: `/graph/v1/node?id=${encodeURIComponent(id)}`,
+        headers: {},
+      });
+      return res.body;
+    },
+  };
+}
+
+/** The demo's own config, at the public origin the host pinned. */
+function demoConfig(origin: string): GraphewayConfig {
+  return {
+    name: SERVICE_NAME,
+    url: origin,
+    tagline: SERVICE_TAGLINE,
+    summary: SERVICE_SUMMARY,
+    capabilities: ["probe", "graph", "mcp", "markdown", "search"],
+  };
+}
+
+function discoveryFor(origin: string) {
+  return {
+    protocol: "grapheway",
+    version: GRAPHEWAY_VERSION,
+    name: SERVICE_NAME,
+    url: origin,
+    tagline: SERVICE_TAGLINE,
+    summary: SERVICE_SUMMARY,
+    capabilities: ["probe", "graph", "mcp", "markdown", "search"],
+    graph: { nodes: 0, edges: 0, nodeTypes: [], edgeTypes: [] },
+    endpoints: {
+      manifest: `${origin}/agent`,
+      graph: `${origin}/graph/v1?url=<site>`,
+      mcp: `${origin}/mcp?url=<site>`,
+      actions: `${origin}/mcp?url=<site>`,
+    },
+    auth: "open",
+    poweredBy: { name: "grapheway", url: "https://github.com/6yte96/grapheway", install: "npx grapheway init" },
+  };
+}
+
+/** Create the hosted demo for one adapter. */
+export function createHostedDemo(adapter: DemoAdapter): HostedDemo {
+  const budget: ResolvedBudget = { ...DEFAULT_BUDGET, ...adapter.budget };
+  const clock = adapter.clock ?? (() => Date.now());
+  const store: DemoStore = adapter.store ?? createMemoryStore(budget.rateEntries);
+  const origin = trimTrailingSlashes(adapter.origin);
+  const inflight = new Map<string, Promise<ProbeSnapshot>>();
+
+  /** Any state-store throw is a 503: the demo cannot count, so it refuses. */
+  const call: StoreCall = async <T>(work: () => T | Promise<T>): Promise<T> => {
+    try {
+      return await work();
+    } catch (err) {
+      if (err instanceof DemoUnavailableError) throw err;
+      throw new DemoUnavailableError("demo state unavailable", dayWindow(clock()).retryAfter);
+    }
+  };
+
+  async function readCache(key: string, now: number): Promise<ProbeSnapshot | undefined> {
+    return (await call(() => store.get(demoCacheKey(key), now))) as ProbeSnapshot | undefined;
+  }
+
+  async function writeCache(key: string, snapshot: ProbeSnapshot, now: number): Promise<void> {
+    const indexKey = "cache:index";
+    const index = await call(async () => {
+      const raw = (await store.get(indexKey, now)) as string[] | undefined;
+      const keys = Array.isArray(raw) ? raw.filter((existing) => existing !== demoCacheKey(key)) : [];
+      if (keys.length >= budget.cacheEntries) {
+        for (const existing of keys) await store.delete(existing);
+        return [];
+      }
+      return keys;
+    });
+    await call(() => store.set(demoCacheKey(key), snapshot, snapshot.expiresAt, now));
+    index.push(demoCacheKey(key));
+    await call(() => store.set(indexKey, index, Number.MAX_SAFE_INTEGER, now));
+  }
+
+  async function readNegative(key: string, now: number): Promise<string | undefined> {
+    return (await call(() => store.get(demoNegativeKey(key), now))) as string | undefined;
+  }
+
+  async function writeNegative(key: string, message: string, now: number): Promise<void> {
+    const indexKey = "neg:index";
+    const index = await call(async () => {
+      const raw = (await store.get(indexKey, now)) as string[] | undefined;
+      const keys = Array.isArray(raw) ? raw.filter((existing) => existing !== demoNegativeKey(key)) : [];
+      if (keys.length >= budget.cacheEntries) {
+        for (const existing of keys) await store.delete(existing);
+        return [];
+      }
+      return keys;
+    });
+    await call(() => store.set(demoNegativeKey(key), message, now + budget.negativeTtlMs, now));
+    index.push(demoNegativeKey(key));
+    await call(() => store.set(indexKey, index, Number.MAX_SAFE_INTEGER, now));
+  }
+
+  /** Rebuild the runtime agent from a plain snapshot. Nothing live is cached. */
+  function entryFor(snapshot: ProbeSnapshot): ProbeEntry {
+    const root = trimTrailingSlashes(snapshot.config.url);
+    const agent = createGrapheway(snapshot.config, {
+      graph: { builder: () => snapshot.graph },
+      getPageMarkdown: async (path: string) => {
+        let normalized: string;
+        try {
+          normalized = new URL(path, root).pathname;
+        } catch {
+          normalized = path.startsWith("/") ? path : `/${path}`;
+        }
+        const cached = await call(() => store.get(demoPageKey(root, normalized), clock()));
+        if (typeof cached === "string") return htmlToMarkdown(cached);
+        try {
+          // Never follow a redirect here: a page could point at a private
+          // address, and this path bypasses the crawler's same-origin guard.
+          const res = await fetch(`${root}${normalized}`, {
+            headers: { "user-agent": `grapheway-hosted/${GRAPHEWAY_VERSION}` },
+            redirect: "error",
+          });
+          if (!res.ok) return null;
+          return htmlToMarkdown(await res.text());
+        } catch {
+          return null;
+        }
+      },
+    });
+    return { agent, graph: snapshot.graph };
+  }
+
+  async function loadSnapshot(target: string): Promise<ProbeSnapshot> {
+    const key = trimTrailingSlashes(target);
+    const now = clock();
+    const hit = await readCache(key, now);
+    if (hit) return hit;
+    const cachedFailure = await readNegative(key, now);
+    if (cachedFailure) throw new EmptyProbeError(cachedFailure);
+
+    const pending = inflight.get(key);
+    if (pending) return pending;
+
+    const work = (async (): Promise<ProbeSnapshot> => {
+      const started = clock();
+      const pagesAllowed = await reserveCrawl(store, budget, started, call);
+
+      const crawl: CrawlResult = await crawlSite(key, {
+        maxPages: pagesAllowed,
+        maxDepth: budget.maxDepth,
+        concurrency: budget.concurrency,
+        fetchTimeoutMs: budget.fetchTimeoutMs,
+        crawlDeadlineMs: budget.crawlDeadlineMs,
+        headers: { "user-agent": `grapheway-hosted/${GRAPHEWAY_VERSION} (+https://github.com/6yte96/grapheway)` },
+      });
+
+      // Refund the page slots the crawl did not use. The charge happened
+      // before any fetch, so concurrent targets cannot overspend the day.
+      await adjustPages(store, clock(), crawl.pages.size - pagesAllowed, call);
+
+      // A crawl that ran out of time is a refusal, not a partial success.
+      if (crawl.stats.aborted) {
+        const message = `the site did not answer within the ${Math.round(budget.crawlDeadlineMs / 1000)}s crawl deadline`;
+        await writeNegative(key, message, clock());
+        throw new DemoUnavailableError(message, Math.ceil(budget.crawlDeadlineMs / 1000));
+      }
+
+      // Same rule as BUG-01/BUG-13: zero pages is a failure, never cached as
+      // a snapshot and never served as 200.
+      if (crawl.pages.size === 0) {
+        const message = `no pages could be fetched from ${key}: ${emptyProbeReason(crawl.stats)}`;
+        await writeNegative(key, message, clock());
+        throw new EmptyProbeError(message);
+      }
+
+      const result = buildFromCrawl(
+        key,
+        [...crawl.pages.values()],
+        crawl.openApi,
+        crawl.openApiUrl,
+        crawl.stats,
+      );
+      const capturedAt = new Date(clock()).toISOString();
+      const graph: KnowledgeGraph = result.graph.meta
+        ? { ...result.graph, meta: { ...result.graph.meta, capturedAt } }
+        : result.graph;
+      const snapshot: ProbeSnapshot = {
+        graph,
+        config: result.config,
+        expiresAt: clock() + budget.cacheTtlMs,
+      };
+      // Cache the crawled bodies beside the snapshot so `get_page` and
+      // resources/read answer from the same crawl instead of a second fetch.
+      for (const page of crawl.pages.values()) {
+        let pagePath: string;
+        try {
+          pagePath = new URL(page.url).pathname;
+        } catch {
+          continue;
+        }
+        const html = page.html;
+        await call(() => store.set(demoPageKey(key, pagePath), html, snapshot.expiresAt, clock()));
+      }
+      await writeCache(key, snapshot, clock());
+      return snapshot;
+    })();
+
+    inflight.set(key, work);
+    try {
+      return await work;
+    } finally {
+      inflight.delete(key);
+    }
+  }
+
+  /** URL safety, including every DNS answer when the host resolves names. */
+  async function isSafeTarget(raw: string): Promise<boolean> {
+    if (!isSafeUrl(raw)) return false;
+    if (!adapter.resolveHost) return true;
+    try {
+      const addresses = await adapter.resolveHost(bareHost(new URL(raw).hostname));
+      if (addresses.length === 0) return false;
+      return addresses.every((address) => !isPrivateHost(bareHost(address)));
+    } catch {
+      return false;
+    }
+  }
+
+  async function limited(request: Request): Promise<{ retryAfter: number } | null> {
+    const client = adapter.clientIp(request) || "unknown";
+    const result = await consumeRate(store, budget, client, clock(), call);
+    return result.limited ? { retryAfter: result.retryAfter } : null;
+  }
+
+  function unavailable(err: DemoUnavailableError, extra: Record<string, string> = {}): Response {
+    return json(
+      { error: err.message },
+      503,
+      { "retry-after": String(err.retryAfter), ...extra },
+    );
+  }
+
+  function unavailableForCatch(err: unknown, extra: Record<string, string> = {}): Response {
+    if (err instanceof DemoUnavailableError) return unavailable(err, extra);
+    throw err;
+  }
+
+  async function handle(request: Request): Promise<Response> {
+    if (adapter.disabled) {
+      return json(
+        { error: "The hosted demo is temporarily disabled" },
+        503,
+        { "retry-after": "3600" },
+      );
+    }
+
+    const url = new URL(request.url);
+
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+
+    // Free: health, discovery and the manifest. The expensive routes below
+    // share one per-client budget, so /graph/v1 cannot be used as a free
+    // crawler.
+    if (url.pathname === "/" || url.pathname === "/health") {
+      return json({
+        ok: true,
+        service: "grapheway-hosted-mcp",
+        version: GRAPHEWAY_VERSION,
+        usage: "POST /mcp?url=https://docs.example.com",
+        discovery: "/.well-known/agent",
+        manifest: "/agent",
+        install: "npx grapheway init",
+        repo: "https://github.com/6yte96/grapheway",
+      });
+    }
+
+    if (url.pathname === "/.well-known/agent") {
+      return json(discoveryFor(origin));
+    }
+
+    if (url.pathname === "/agent") {
+      return json(buildManifest(demoConfig(origin)));
+    }
+
+    if (url.pathname === "/graph/v1" || url.pathname === "/mcp") {
+      let limit: { retryAfter: number } | null;
+      try {
+        limit = await limited(request);
+      } catch (err) {
+        if (err instanceof DemoUnavailableError) return unavailable(err);
+        throw err;
+      }
+      if (limit) {
+        return json(
+          { error: "Rate limit exceeded — try again in a minute" },
+          429,
+          { "retry-after": String(limit.retryAfter) },
+        );
+      }
+    }
+
+    if (url.pathname === "/graph/v1") {
+      const target = url.searchParams.get("url") ?? "";
+      if (!(await isSafeTarget(target))) return json({ error: "Pass ?url=https://public-site.com" }, 400);
+      try {
+        const entry = entryFor(await loadSnapshot(target));
+        return json({
+          version: 0,
+          nodes: entry.graph.nodes.length,
+          edges: entry.graph.edges.length,
+          nodeTypes: [...new Set(entry.graph.nodes.map((n) => n.type))],
+          edgeTypes: [...new Set(entry.graph.edges.map((e) => e.type))],
+          node: `/graph/v1/node?url=${encodeURIComponent(target)}&id=<node-id>`,
+          mcp: `/mcp?url=${encodeURIComponent(target)}`,
+        });
+      } catch (err) {
+        if (err instanceof EmptyProbeError) return json({ error: err.message }, 502);
+        return unavailableForCatch(err);
+      }
+    }
+
+    if (url.pathname === "/mcp") {
+      const target = url.searchParams.get("url") ?? request.headers.get("x-grapheway-url") ?? "";
+      if (!target) {
+        return json(
+          {
+            error: "Missing target URL",
+            usage: "POST /mcp?url=https://docs.example.com",
+            note: "The URL is the site to probe; the MCP surface is built for that site.",
+          },
+          400,
+        );
+      }
+      if (!(await isSafeTarget(target))) {
+        return json({ error: "Only public http(s) URLs are supported" }, 400);
+      }
+
+      if (request.method === "GET") {
+        return new Response("event: endpoint\ndata: " + JSON.stringify({ url: `${origin}/mcp?url=${encodeURIComponent(target)}` }) + "\n\n", {
+          headers: { ...CORS, "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store" },
+        });
+      }
+      if (request.method !== "POST") return text("Method Not Allowed", 405);
+
+      let body: unknown;
+      try {
+        body = await request.json();
+      } catch {
+        return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400);
+      }
+
+      try {
+        const entry = entryFor(await loadSnapshot(target));
+        const response = await handleMcpMessage(body, depsFor(entry));
+        if (response === null) return new Response(null, { status: 202, headers: CORS });
+        return json(response, 200, {
+          "mcp-session-id": crypto.randomUUID(),
+          "mcp-protocol-version": "2025-03-26",
+          "x-grapheway-target": target,
+        });
+      } catch (err) {
+        if (err instanceof EmptyProbeError) {
+          return json({ error: err.message }, 502, { "x-grapheway-target": target });
+        }
+        if (err instanceof DemoUnavailableError) {
+          return unavailable(err, { "x-grapheway-target": target });
+        }
+        // Log details, return a generic message: raw errors can leak internals.
+        console.error("grapheway: MCP request failed", err);
+        return json(
+          {
+            jsonrpc: "2.0",
+            id: (body as { id?: unknown } | null)?.id ?? null,
+            error: { code: -32603, message: "Internal error" },
+          },
+          500,
+          { "x-grapheway-target": target },
+        );
+      }
+    }
+
+    return json(
+      {
+        error: "Not found",
+        routes: ["/", "/health", "/.well-known/agent", "/agent", "/graph/v1?url=<site>", "/mcp?url=<site>"],
+        install: "npx grapheway init",
+      },
+      404,
+    );
+  }
+
+  return { fetch: handle };
+}
