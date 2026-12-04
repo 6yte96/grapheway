@@ -520,6 +520,40 @@ describe("QA: deadline refusal contract (BUG-19)", () => {
   });
 });
 
+// ── Negative-cache respellings (BUG-31) ──
+
+describe("QA: negative-cache respellings (BUG-31)", () => {
+  test("a trailing dot or an empty query cannot force a new crawl inside 60 s", async () => {
+    const failing: FakeSite = async (url) => {
+      const path = url.pathname;
+      if (path === "/robots.txt") return new Response("User-agent: *\nAllow: /\n");
+      return new Response("boom", { status: 500 });
+    };
+    const stub = stubFetch(failing);
+    try {
+      const h = makeHarness();
+      const first = await h.demo.fetch(request("/graph/v1?url=https://site.example"));
+      expect(first.status).toBe(502);
+      const afterFirst = stub.pageRequests().length;
+      expect(afterFirst).toBeGreaterThan(0);
+
+      for (const variant of [
+        "https://site.example.",
+        "https://site.example?",
+        "https://site.example/?",
+      ]) {
+        const res = await h.demo.fetch(
+          request(`/graph/v1?url=${encodeURIComponent(variant)}`),
+        );
+        expect(res.status, variant).toBe(502);
+        expect(stub.pageRequests().length, variant).toBe(afterFirst);
+      }
+    } finally {
+      stub.restore();
+    }
+  });
+});
+
 // ── Parity extras the 17-test oracle does not pin ──
 
 describe("QA: parity extras", () => {

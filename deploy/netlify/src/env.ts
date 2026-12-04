@@ -33,10 +33,12 @@ export interface NetlifyOptions {
 const FALLBACK_ORIGIN = "https://demo.invalid";
 
 /**
- * Netlify's own connection header first; the second name is set by the entry
- * from `context.ip` when the platform header is unavailable.
+ * The `context.ip` identity first (the entry always rebuilds this header), then
+ * Netlify's own connection header for runtimes that only expose that. The
+ * platform header is trusted only when `context.ip` is absent; the entry
+ * assumes Netlify overwrites an inbound copy (ADR-003 §7).
  */
-export const NETLIFY_IP_HEADERS = ["x-nf-client-connection-ip", "x-netlify-client-ip"] as const;
+export const NETLIFY_IP_HEADERS = ["x-netlify-client-ip", "x-nf-client-connection-ip"] as const;
 
 export function netlifyAdapter(env: NetlifyEnv = {}, options: NetlifyOptions = {}): DemoAdapter {
   const origin =
@@ -71,16 +73,23 @@ export function netlifyAdapter(env: NetlifyEnv = {}, options: NetlifyOptions = {
 }
 
 /**
- * Add `context.ip` as a header when the platform did not already provide one,
- * so the adapter can stay one instance per isolate instead of one per request.
+ * Copy the trusted `context.ip` into the adapter's identity header.
+ *
+ * `x-netlify-client-ip` is the entry's own internal name, so a client can set
+ * it; the entry deletes any inbound copy before writing the trusted value.
+ * Without `context.ip` the header is left absent and the adapter falls back to
+ * the platform header. Rebuilding the request keeps the body intact.
  */
 export function withClientIp(request: Request, context: NetlifyContext): Request {
-  if (request.headers.get("x-nf-client-connection-ip") || request.headers.get("x-netlify-client-ip")) {
-    return request;
-  }
-  const ip = context.ip?.trim();
-  if (!ip) return request;
   const headers = new Headers(request.headers);
-  headers.set("x-netlify-client-ip", ip);
-  return new Request(request, { headers });
+  headers.delete("x-netlify-client-ip");
+  const ip = context.ip?.trim();
+  if (ip) headers.set("x-netlify-client-ip", ip);
+  // `new Request(input, { headers })` unions the init headers with the input's
+  // own rather than replacing them, so the stale inbound copy survives the
+  // constructor. Clear it on the rebuilt request too.
+  const rebuilt = new Request(request, { headers });
+  rebuilt.headers.delete("x-netlify-client-ip");
+  if (ip) rebuilt.headers.set("x-netlify-client-ip", ip);
+  return rebuilt;
 }

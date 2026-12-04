@@ -1,10 +1,12 @@
 /**
- * Shared KV/Upstash state for the demo, behind the existing `DemoStore` seam.
+ * Shared Upstash Redis state for the demo, behind the existing `DemoStore`
+ * seam.
  *
- * Vercel KV speaks the Upstash REST protocol, so one adapter serves both
- * `GRAPHEWAY_DEMO_STORE=kv` and `GRAPHEWAY_DEMO_STORE=upstash`. The token is a
- * host secret, never logged, never sent anywhere except the configured REST
- * URL.
+ * Vercel KV was sunset into Upstash Redis in December 2024; the old REST names
+ * still work, so one adapter serves both `GRAPHEWAY_DEMO_STORE=kv` (legacy
+ * `KV_REST_API_*`) and `GRAPHEWAY_DEMO_STORE=upstash` (the integration names).
+ * The token is a host secret, never logged, never sent anywhere except the
+ * configured REST URL.
  *
  * The store holds exactly what the core puts in `DemoStore`: snapshots,
  * negative-cache entries, rate buckets and budget counters. Crawled page
@@ -160,10 +162,10 @@ function pair(env: EnvMap, urlName: string, tokenName: string): { url?: string; 
  * Resolve `GRAPHEWAY_DEMO_STORE` to a store.
  *
  * Unset or `memory` returns undefined so the core's bounded in-process store
- * applies. `upstash` prefers the Upstash names, `kv` prefers the Vercel KV
- * names, and either falls back to the other pair. Any other value, or a
- * selected store without credentials, is a refusing store (503), never a
- * silent downgrade.
+ * applies. `upstash` prefers the Upstash names, `kv` keeps the legacy
+ * `KV_REST_API_*` pair first for a migrated Vercel KV store, and either falls
+ * back to the other pair. Any other value, or a selected store without
+ * credentials, is a refusing store (503), never a silent downgrade.
  */
 export function storeFromEnv(env: EnvMap, fetchImpl?: typeof fetch): DemoStore | undefined {
   const kind = (env.GRAPHEWAY_DEMO_STORE ?? "").trim().toLowerCase();

@@ -7,8 +7,8 @@ One core, one adapter, thin labelled entries. The demo core is
 | --- | --- | --- | --- |
 | [`cloudflare-worker`](./cloudflare-worker) | supported, canonical | team, founder-approved | per-isolate memory or KV |
 | `node` / `bun` | supported (0.6.0) | native runtime | memory or shared |
-| [`vercel`](./vercel) | recipe | founder-only | memory or KV/Upstash |
-| [`netlify`](./netlify) | recipe | founder-only | memory or KV/Upstash |
+| [`vercel`](./vercel) | recipe | founder-only | memory or Upstash (shared) |
+| [`netlify`](./netlify) | recipe | founder-only | memory or Upstash (shared) |
 | Deno | recipe (0.6.0) | founder-only | Deno KV or shared |
 | Lambda, Fly.io, Cloud Run | community | not ours | none promised |
 
@@ -41,7 +41,7 @@ accounts, tokens and DNS are required for each live step.
 | Store | Scope | Consistency | Daily budget | 30/min rate |
 | --- | --- | --- | --- | --- |
 | default in-process | one instance | exact | per instance | per client per instance |
-| Upstash / Vercel KV | all instances | exact, atomic | host-wide | per client, host-wide |
+| Upstash Redis (Vercel Marketplace) | all instances | exact, atomic | host-wide | per client, host-wide |
 | Cloudflare KV (not used in 0.5.0) | all isolates | eventually consistent | host-wide (eventual) | approximate |
 
 The core's `DemoStore.shared` flag is what changes the wording: with a shared
@@ -50,7 +50,7 @@ per-isolate cap is skipped; without one, every number is per instance and the
 docs must say "per instance". The budget is still a hard stop: a refused crawl
 is `503` with `retry-after`, and a store error counts as exhausted.
 
-KV/Upstash stores snapshots, negative-cache entries, rate buckets and budget
+The Upstash store keeps snapshots, negative-cache entries, rate buckets and budget
 counters. Crawled page bodies stay instance-local and never go into a shared
 value.
 
@@ -64,8 +64,8 @@ The entries share these names:
 | `GRAPHEWAY_DEMO_DAILY_CRAWLS`, `GRAPHEWAY_DEMO_DAILY_PAGES`, `GRAPHEWAY_DEMO_ISOLATE_CRAWLS` | Budget overrides. |
 | `GRAPHEWAY_DEMO_DISABLED` | Kill switch. |
 | `GRAPHEWAY_DEMO_STORE` | `upstash`, `kv` or `memory` (default). |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Upstash REST credentials. |
-| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Vercel KV REST credentials. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Upstash Redis REST credentials (the integration names). |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Legacy Vercel KV-compatible names, still accepted. Vercel KV was sunset into Upstash Redis in December 2024. |
 | `GRAPHEWAY_DEMO_RESOLVE` | `doh` (default) or `off`. |
 | `GRAPHEWAY_DEMO_DOH` | DoH endpoint. |
 

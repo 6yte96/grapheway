@@ -219,6 +219,10 @@ describe("/graph — the human viewer", () => {
         "https://site.example/./",
         "https://site.example/a/../",
         "https://site.example/%2E/",
+        // BUG-31: WHATWG keeps a trailing dot and an empty query in href.
+        "https://site.example.",
+        "https://site.example?",
+        "https://site.example/?",
       ];
       for (const variant of variants) {
         const res = await demo.fetch(

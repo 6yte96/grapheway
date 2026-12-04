@@ -49,7 +49,7 @@ because the repository is checked out in full.
 | `GRAPHEWAY_DEMO_DISABLED` | unset | Kill switch: `1`, `true`, `yes` or `on` returns `503` with `retry-after` on every route. |
 | `GRAPHEWAY_DEMO_STORE` | unset | `upstash` or `kv` selects a shared store; unset/`memory` is the bounded in-process store. |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | unset | Upstash REST credentials (host secret). |
-| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | unset | Vercel KV REST credentials (host secret). |
+| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | unset | Legacy Vercel KV-compatible names (host secret), still accepted. Vercel KV became Upstash Redis in December 2024. |
 | `GRAPHEWAY_DEMO_RESOLVE` | `doh` | `off` disables the DoH resolver only when the project has its own network boundary. |
 | `GRAPHEWAY_DEMO_DOH` | `https://cloudflare-dns.com/dns-query` | DNS-over-HTTPS endpoint for `resolveHost`. |
 
@@ -64,7 +64,7 @@ route returns `503`.
 - No private-egress backstop; the entry supplies a DoH `resolveHost`. DNS
   rebinding remains possible (ADR-003 §7).
 - The 30 requests/minute bucket is per client **per instance** with the memory
-  store, and host-wide with KV/Upstash.
+  store, and host-wide with Upstash Redis.
 
 ## Kill switch
 

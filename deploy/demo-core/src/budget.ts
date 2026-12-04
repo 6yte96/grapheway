@@ -69,6 +69,54 @@ export function dayWindow(now: number): { key: string; resetAt: number; retryAft
 }
 
 /**
+ * Validate a store counter before it is used as a limit.
+ *
+ * A host-supplied or corrupted store can return a non-numeric value; treating
+ * it as `NaN` makes every comparison false and silently disables the cap. The
+ * documented contract is fail-closed, so a bad counter is a 503 (BUG-33).
+ */
+function asCount(value: unknown, now: number): number {
+  const count = Number(value);
+  if (!Number.isFinite(count)) {
+    throw new DemoUnavailableError("demo state unavailable", dayWindow(now).retryAfter);
+  }
+  return count;
+}
+
+/**
+ * Reserve `attempted` page slots from the daily page budget and return the
+ * number actually won. The reservation is one atomic `incr`, so concurrent
+ * crawls or markdown reads cannot read the same stale count. A full budget is
+ * a 503 and the reservation is handed back before refusing.
+ *
+ * Exported because a cold shared-store instance charges a single live page
+ * read through the same counter as a crawl (BUG-32), not a crawl reservation.
+ */
+export async function reservePages(
+  store: DemoStore,
+  budget: ResolvedBudget,
+  now: number,
+  attempted: number,
+  call: StoreCall,
+): Promise<number> {
+  const day = dayWindow(now);
+  const pageKey = `budget:pages:${day.key}`;
+  const after = asCount(await call(() => store.incr(pageKey, attempted, now, day.resetAt)), now);
+  const usedBefore = after - attempted;
+  if (usedBefore >= budget.dailyPages) {
+    // Nothing is left: hand the whole reservation back before refusing.
+    await call(() => store.incr(pageKey, -attempted, now, day.resetAt));
+    throw new DemoUnavailableError("daily page budget exhausted", day.retryAfter);
+  }
+  const allowed = Math.min(attempted, budget.dailyPages - usedBefore);
+  if (allowed < attempted) {
+    // Another caller already holds the rest of the day; keep only what we won.
+    await call(() => store.incr(pageKey, -(attempted - allowed), now, day.resetAt));
+  }
+  return allowed;
+}
+
+/**
  * Reserve one crawl and its page allowance; returns the hard page cap.
  *
  * The page check runs first so a full page budget does not spend a crawl
@@ -90,22 +138,12 @@ export async function reserveCrawl(
   const pageKey = `budget:pages:${day.key}`;
 
   const attempted = budget.pagesPerCrawl;
-  const after = Number(await call(() => store.incr(pageKey, attempted, now, day.resetAt)));
-  const usedBefore = after - attempted;
-  if (usedBefore >= budget.dailyPages) {
-    // Nothing is left: hand the whole reservation back before refusing.
-    await call(() => store.incr(pageKey, -attempted, now, day.resetAt));
-    throw new DemoUnavailableError("daily page budget exhausted", day.retryAfter);
-  }
-  const allowed = Math.min(attempted, budget.dailyPages - usedBefore);
-  if (allowed < attempted) {
-    // Another crawl already holds the rest of the day; keep only what we won.
-    await call(() => store.incr(pageKey, -(attempted - allowed), now, day.resetAt));
-  }
+  const allowed = await reservePages(store, budget, now, attempted, call);
 
   try {
-    const crawls = Number(
+    const crawls = asCount(
       await call(() => store.incr(`budget:crawls:${day.key}`, 1, now, day.resetAt)),
+      now,
     );
     if (crawls > budget.dailyCrawls) {
       throw new DemoUnavailableError("daily crawl budget exhausted", day.retryAfter);
@@ -115,8 +153,9 @@ export async function reserveCrawl(
     // shared store already bounds the whole host with `dailyCrawls`, so the
     // cap would only make the shared budget unreachable.
     if (!store.shared) {
-      const isolate = Number(
+      const isolate = asCount(
         await call(() => store.incr(`budget:isolate:${day.key}`, 1, now, day.resetAt)),
+        now,
       );
       if (isolate > budget.isolateCrawls) {
         throw new DemoUnavailableError("per-isolate crawl cap reached", day.retryAfter);
@@ -140,7 +179,9 @@ export async function adjustPages(
 ): Promise<void> {
   if (delta === 0) return;
   const day = dayWindow(now);
-  await call(() => store.incr(`budget:pages:${day.key}`, delta, now, day.resetAt));
+  await call(async () => {
+    asCount(await store.incr(`budget:pages:${day.key}`, delta, now, day.resetAt), now);
+  });
 }
 
 /**
@@ -156,7 +197,7 @@ export async function consumeRate(
   call: StoreCall,
 ): Promise<{ limited: boolean; retryAfter: number }> {
   const reset = now + budget.rateWindowMs;
-  const count = Number(await call(() => store.incr(`rate:${client}`, 1, now, reset)));
+  const count = asCount(await call(() => store.incr(`rate:${client}`, 1, now, reset)), now);
   if (count <= budget.rateLimit) return { limited: false, retryAfter: 0 };
   return { limited: true, retryAfter: Math.max(1, Math.ceil((reset - now) / 1000)) };
 }

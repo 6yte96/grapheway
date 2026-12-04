@@ -25,6 +25,8 @@ export interface DohResolverOptions {
   ttlMs?: number;
   /** Positive-answer cache bound. Default 256 names. */
   maxEntries?: number;
+  /** Per-query deadline. Default 2,000 ms, well under the 8 s fetch timeout. */
+  timeoutMs?: number;
   /** Clock override for tests. */
   now?: () => number;
 }
@@ -49,12 +51,17 @@ export function createDohResolver(
   const doFetch = options.fetch ?? fetch;
   const ttlMs = options.ttlMs ?? 60_000;
   const maxEntries = Math.max(1, options.maxEntries ?? 256);
+  const timeoutMs = Math.max(1, options.timeoutMs ?? 2_000);
   const now = options.now ?? (() => Date.now());
   const cache = new Map<string, { addresses: string[]; expiresAt: number }>();
 
   async function query(name: string, type: number): Promise<string[]> {
+    // A resolver that accepts the connection and never answers must abort at
+    // the guard's own deadline, not hold the request until the host timeout
+    // (BUG-34). The core's catch turns the abort into a fail-closed 400.
     const res = await doFetch(`${endpoint}?name=${encodeURIComponent(name)}&type=${type}`, {
       headers: { accept: "application/dns-json" },
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) throw new Error(`DNS lookup failed with ${res.status}`);
     const body = (await res.json()) as DohResponse;

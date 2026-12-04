@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   createHostedDemo,
+  dayWindow,
   isSafeUrl,
   type DemoAdapter,
   type DemoBudget,
@@ -209,15 +210,20 @@ describe("Netlify adapter", () => {
     expect(adapter.clientIp(new Request("https://demo.example"))).toBe("unknown");
   });
 
-  test("context.ip is added only when no platform header exists", () => {
+  test("context.ip wins over a client-supplied identity header (BUG-30)", () => {
     const requestWithoutIp = new Request("https://demo.example/health");
     const withIp = withClientIp(requestWithoutIp, { ip: "203.0.113.10" });
     expect(withIp.headers.get("x-netlify-client-ip")).toBe("203.0.113.10");
 
-    const withPlatformHeader = new Request("https://demo.example/health", {
-      headers: { "x-nf-client-connection-ip": "203.0.113.11" },
+    const forged = new Request("https://demo.example/health", {
+      headers: { "x-netlify-client-ip": "198.51.100.9" },
     });
-    expect(withClientIp(withPlatformHeader, { ip: "203.0.113.12" })).toBe(withPlatformHeader);
+    expect(withClientIp(forged, { ip: "203.0.113.12" }).headers.get("x-netlify-client-ip")).toBe(
+      "203.0.113.12",
+    );
+
+    // No context: the client cannot seed the entry's internal header.
+    expect(withClientIp(forged, {}).headers.get("x-netlify-client-ip")).toBeNull();
   });
 
   test("pins the origin from env and maps the budget", () => {
@@ -471,6 +477,55 @@ describe("Netlify entry", () => {
     expect(limited.status).toBe(429);
   });
 
+  test("a forged x-netlify-client-ip cannot pick a fresh rate bucket (BUG-30)", async () => {
+    const handler = createNetlifyHandler({
+      GRAPHEWAY_DEMO_ORIGIN: "https://pinned.example",
+      GRAPHEWAY_DEMO_RESOLVE: "off",
+    });
+    const context = { ip: "203.0.113.53" };
+    for (let i = 0; i < 30; i++) {
+      const res = await handler(
+        request("/graph/v1?url=http://127.0.0.1", {
+          headers: { "x-netlify-client-ip": `198.51.100.${i + 1}` },
+        }),
+        context,
+      );
+      expect(res.status).toBe(400);
+    }
+    const limited = await handler(
+      request("/graph/v1?url=http://127.0.0.1", {
+        headers: { "x-netlify-client-ip": "198.51.100.99" },
+      }),
+      context,
+    );
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("retry-after")).toMatch(/^\d+$/);
+  });
+
+  test("a forged platform IP header cannot override context.ip (BUG-30)", async () => {
+    const handler = createNetlifyHandler({
+      GRAPHEWAY_DEMO_ORIGIN: "https://pinned.example",
+      GRAPHEWAY_DEMO_RESOLVE: "off",
+    });
+    const context = { ip: "203.0.113.54" };
+    for (let i = 0; i < 30; i++) {
+      const res = await handler(
+        request("/graph/v1?url=http://127.0.0.1", {
+          headers: { "x-nf-client-connection-ip": `198.51.100.${i + 1}` },
+        }),
+        context,
+      );
+      expect(res.status).toBe(400);
+    }
+    const limited = await handler(
+      request("/graph/v1?url=http://127.0.0.1", {
+        headers: { "x-nf-client-connection-ip": "198.51.100.200" },
+      }),
+      context,
+    );
+    expect(limited.status).toBe(429);
+  });
+
   test("serves the viewer through the default function", async () => {
     const stub = stubFetch(site(2));
     try {
@@ -681,6 +736,128 @@ describe("Upstash / Vercel KV store", () => {
     }
   });
 
+  test("a cold instance charges the page budget for a live resources/read (BUG-32)", async () => {
+    const fake = fakeUpstash();
+    const store = createUpstashStore({ url: "https://kv.example", token: "t", fetch: fake.fetch });
+    const stub = stubFetch(site(2));
+    try {
+      const instanceA = createHostedDemo({
+        name: "vercel",
+        origin: "https://demo.example",
+        clientIp: () => "203.0.113.80",
+        clock: () => START,
+        store,
+      });
+      expect((await instanceA.fetch(request("/graph/v1?url=https://site.example"))).status).toBe(200);
+
+      const day = dayWindow(START).key;
+      const pagesBefore = Number(fake.map.get(`budget:pages:${day}`) ?? 0);
+      expect(pagesBefore).toBe(3);
+
+      // A fresh instance shares the snapshot but not the instance-local page
+      // bodies. The explicit markdown read is a live page fetch and must be
+      // charged to the same daily page counter as the crawl.
+      const instanceB = createHostedDemo({
+        name: "vercel",
+        origin: "https://demo.example",
+        clientIp: () => "203.0.113.81",
+        clock: () => START,
+        store,
+      });
+      const res = await instanceB.fetch(
+        request("/mcp?url=https%3A%2F%2Fsite.example", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 2,
+            method: "resources/read",
+            params: { uri: `grapheway://node/${encodeURIComponent("https://site.example/p1")}` },
+          }),
+        }),
+      );
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as any;
+      expect(body.result?.contents?.[0]?.text).toContain("Page 1");
+
+      const pagesAfter = Number(fake.map.get(`budget:pages:${day}`) ?? 0);
+      expect(pagesAfter).toBe(pagesBefore + 1);
+    } finally {
+      stub.restore();
+    }
+  });
+
+  test("an exhausted shared page budget refuses a cold read with 503 and no fetch (BUG-32)", async () => {
+    const fake = fakeUpstash();
+    const store = createUpstashStore({ url: "https://kv.example", token: "t", fetch: fake.fetch });
+    const stub = stubFetch(site(2));
+    try {
+      const instanceA = createHostedDemo({
+        name: "vercel",
+        origin: "https://demo.example",
+        clientIp: () => "203.0.113.82",
+        clock: () => START,
+        store,
+        budget: { dailyPages: 3 },
+      });
+      expect((await instanceA.fetch(request("/graph/v1?url=https://site.example"))).status).toBe(200);
+
+      const pagesBeforeRead = pageRequests(stub.calls).length;
+      const instanceB = createHostedDemo({
+        name: "vercel",
+        origin: "https://demo.example",
+        clientIp: () => "203.0.113.83",
+        clock: () => START,
+        store,
+        budget: { dailyPages: 3 },
+      });
+      const res = await instanceB.fetch(
+        request("/mcp?url=https%3A%2F%2Fsite.example", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 3,
+            method: "resources/read",
+            params: { uri: `grapheway://node/${encodeURIComponent("https://site.example/p1")}` },
+          }),
+        }),
+      );
+      expect(res.status).toBe(503);
+      expect(res.headers.get("retry-after")).toMatch(/^\d+$/);
+      expect(pageRequests(stub.calls).length).toBe(pagesBeforeRead);
+    } finally {
+      stub.restore();
+    }
+  });
+
+  test("a non-numeric page counter is a fail-closed 503 (BUG-33)", async () => {
+    const stub = stubFetch(site(2));
+    try {
+      const store: DemoStore = {
+        shared: true,
+        get: async () => undefined,
+        set: async () => {},
+        delete: async () => {},
+        incr: async (key, amount) =>
+          String(key).startsWith("budget:pages:") ? ("NaN" as unknown as number) : amount,
+      };
+      const demo = createHostedDemo({
+        name: "vercel",
+        origin: "https://demo.example",
+        clientIp: () => "203.0.113.64",
+        clock: () => START,
+        store,
+      });
+      const res = await demo.fetch(request("/graph/v1?url=https://site.example"));
+      expect(res.status).toBe(503);
+      expect(res.headers.get("retry-after")).toMatch(/^\d+$/);
+      expect(stub.calls.length).toBe(0);
+    } finally {
+      stub.restore();
+    }
+  });
+
   test("store selection is opt-in, and a broken selection fails closed", async () => {
     expect(storeFromEnv({})).toBeUndefined();
     expect(storeFromEnv({ GRAPHEWAY_DEMO_STORE: "memory" })).toBeUndefined();
@@ -824,6 +1001,32 @@ describe("DoH resolver", () => {
             throw new Error("dns down");
           },
         }),
+      );
+      const res = await demo.fetch(request("/graph?url=https://site.example"));
+      expect(res.status).toBe(400);
+      expect(stub.calls.length).toBe(0);
+    } finally {
+      stub.restore();
+    }
+  });
+
+  test("a stalled lookup aborts at the deadline and is a fail-closed 400 (BUG-34)", async () => {
+    const stalled = ((_input: string | URL | Request, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener(
+          "abort",
+          () => reject(new DOMException("aborted", "AbortError")),
+          { once: true },
+        );
+      })) as unknown as typeof fetch;
+
+    const resolve = createDohResolver({ fetch: stalled, timeoutMs: 20 });
+    await expect(resolve("site.example")).rejects.toThrow();
+
+    const stub = stubFetch(site(2));
+    try {
+      const { demo } = hostDemo(
+        makeNetlify({}, { resolveHost: createDohResolver({ fetch: stalled, timeoutMs: 20 }) }),
       );
       const res = await demo.fetch(request("/graph?url=https://site.example"));
       expect(res.status).toBe(400);

@@ -36,6 +36,7 @@ import {
   consumeRate,
   dayWindow,
   reserveCrawl,
+  reservePages,
   resolveBudget,
   type ResolvedBudget,
   type StoreCall,
@@ -68,13 +69,18 @@ const CORS: Record<string, string> = {
  * The WHATWG parser collapses case, the default port and dot segments, and a
  * fragment is never sent to a server. Removing the fragment and the trailing
  * slashes means one site has one snapshot however the `?url=` is spelled
- * (BUG-22). The raw string is kept for display and for the advertised links.
+ * (BUG-22). The parser still keeps a trailing dot on the hostname and an empty
+ * query delimiter in `href`, neither of which is part of the resource
+ * identity, so both are removed here (BUG-31). The raw string is kept for
+ * display and for the advertised links.
  */
 export function canonicalTarget(target: string): string {
   try {
     const url = new URL(target);
     url.hash = "";
-    return trimTrailingSlashes(url.href);
+    if (url.hostname) url.hostname = url.hostname.replace(/\.+$/, "");
+    const href = url.href;
+    return trimTrailingSlashes(!url.search && href.endsWith("?") ? href.slice(0, -1) : href);
   } catch {
     return trimTrailingSlashes(target);
   }
@@ -107,6 +113,11 @@ type Agent = ReturnType<typeof createGrapheway>;
 interface ProbeEntry {
   agent: Agent;
   graph: KnowledgeGraph;
+  /**
+   * Set when a live page read was refused by the daily page budget, so the
+   * `/mcp` route can turn the swallowed action error into the honest 503.
+   */
+  pageBudget?: { error?: DemoUnavailableError };
 }
 
 function json(data: unknown, status = 200, extra: Record<string, string> = {}): Response {
@@ -313,6 +324,7 @@ export function createHostedDemo(adapter: DemoAdapter): HostedDemo {
   /** Rebuild the runtime agent from a plain snapshot. Nothing live is cached. */
   function entryFor(snapshot: ProbeSnapshot): ProbeEntry {
     const root = trimTrailingSlashes(snapshot.config.url);
+    const pageBudget: { error?: DemoUnavailableError } = {};
     const agent = createGrapheway(snapshot.config, {
       graph: { builder: () => snapshot.graph },
       getPageMarkdown: async (path: string) => {
@@ -324,21 +336,47 @@ export function createHostedDemo(adapter: DemoAdapter): HostedDemo {
         }
         const cached = readPage(root, normalized, clock());
         if (typeof cached === "string") return htmlToMarkdown(cached);
+
+        // A cold shared-store instance does not have the crawl's page bodies:
+        // this is a live page fetch, so it must win a page slot from the same
+        // daily counter as the crawl (BUG-32). Exhausted budget is a 503.
+        let allowed: number;
+        try {
+          allowed = await reservePages(store, budget, clock(), 1, call);
+        } catch (err) {
+          if (err instanceof DemoUnavailableError) pageBudget.error = err;
+          throw err;
+        }
+
+        let res: Response;
         try {
           // Never follow a redirect here: a page could point at a private
           // address, and this path bypasses the crawler's same-origin guard.
-          const res = await fetch(`${root}${normalized}`, {
+          res = await fetch(`${root}${normalized}`, {
             headers: { "user-agent": `grapheway-hosted/${GRAPHEWAY_VERSION}` },
             redirect: "error",
           });
-          if (!res.ok) return null;
-          return htmlToMarkdown(await res.text());
-        } catch {
-          return null;
+        } catch (err) {
+          await adjustPages(store, clock(), -allowed, call);
+          throw err;
+        }
+        if (!res.ok) {
+          await adjustPages(store, clock(), -allowed, call);
+          // Throw rather than return null: the action's null fallback would
+          // fetch again, outside the page budget.
+          throw new Error(`Failed to fetch ${root}${normalized}: HTTP ${res.status}`);
+        }
+        try {
+          const html = await res.text();
+          writePage(root, normalized, html, snapshot.expiresAt, clock());
+          return htmlToMarkdown(html);
+        } catch (err) {
+          await adjustPages(store, clock(), -allowed, call);
+          throw err;
         }
       },
     });
-    return { agent, graph: snapshot.graph };
+    return { agent, graph: snapshot.graph, pageBudget };
   }
 
   async function loadSnapshot(target: string): Promise<ProbeSnapshot> {
@@ -668,6 +706,13 @@ export function createHostedDemo(adapter: DemoAdapter): HostedDemo {
       try {
         const entry = entryFor(await loadSnapshot(target));
         const response = await handleMcpMessage(body, depsFor(entry));
+        // A cold page read refused by the page budget is swallowed by the
+        // JSON-RPC layer; surface it as the honest 503 with retry-after.
+        const pageBudgetError = entry.pageBudget?.error;
+        if (pageBudgetError) {
+          entry.pageBudget!.error = undefined;
+          return unavailable(pageBudgetError, { "x-grapheway-target": target });
+        }
         if (response === null) return new Response(null, { status: 202, headers: CORS });
         return json(response, 200, {
           "mcp-session-id": crypto.randomUUID(),
