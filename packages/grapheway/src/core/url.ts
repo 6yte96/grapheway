@@ -53,7 +53,14 @@ function embeddedV4(host: string): string | null {
  * literals before this sees them.
  */
 export function isPrivateHost(host: string): boolean {
-  const h = host.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  // A fully-qualified name keeps a trailing dot (`localhost.`), and the
+  // WHATWG parser preserves it on hostnames. Strip trailing dots before every
+  // check so a dotted spelling cannot bypass a name rule (BUG-23).
+  const h = host
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.+$/, "");
   if (!h) return true;
   if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal")) {
     return true;

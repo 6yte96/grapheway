@@ -38,14 +38,21 @@ does, at setup. One capability, one method; no host conditionals.
 ## State
 
 The cache holds a serializable snapshot `{graph, config, expiresAt}` (plain
-data, never a live agent). Crawled page bodies are cached beside it under the
-same TTL so `get_page`/resources answer from the crawl; a shared store must not
-persist those values.
+data, never a live agent). Crawled page bodies are **instance-local**: they live
+in a bounded in-process map so `get_page`/resources answer from the crawl, and a
+shared KV/Upstash store never receives raw HTML.
 
-Budget defaults: 300 crawls/day, 2,400 pages/day, 20 crawls per isolate per day,
-8 pages per crawl, depth 2, 3 concurrent fetches, 8 s per fetch, 15 s deadline,
-60 s negative cache, 40 snapshots, 30 requests/minute per client. Every counter
-is per isolate on Cloudflare Free; this is not a global budget.
+A `DemoStore` may declare `shared: true` (the Upstash/KV adapter does). The
+daily budget then bounds the whole host and the per-isolate crawl cap is
+skipped; the default in-process store keeps both caps per instance. The rate
+bucket and the snapshot cache are shared in the same way.
+
+Budget defaults: 300 crawls/day, 2,400 pages/day, 20 crawls per isolate per day
+(only with an in-process store), 8 pages per crawl, depth 2, 3 concurrent
+fetches, 8 s per fetch, 15 s deadline, 60 s negative cache, 40 snapshots, 30
+requests/minute per client. On Cloudflare Free every counter is per isolate;
+this is not a global budget. With a shared store the daily and rate limits are
+host-wide, and the docs must say which one a deployment uses.
 
 A store throw, an exhausted budget, a missed deadline or the kill switch returns
 `503` with `retry-after`. A target that fetched no page returns a named `502`.

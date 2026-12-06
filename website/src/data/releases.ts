@@ -10,6 +10,25 @@ export type Release = {
 
 export const releases: Release[] = [
   {
+    version: "v0.4.1",
+    date: "December 2026",
+    title: "Apache-2.0 and the multi-host demo",
+    tag: "PLATFORM",
+    summary:
+      "The same host-neutral demo core now runs on Cloudflare, Vercel and Netlify, with an optional shared store for the daily budget and rate limit; the project moves to Apache-2.0 from this release.",
+    points: [
+      "License: Apache-2.0 from 0.4.1. 0.4.0 and earlier remain GPL-3.0. The package ships LICENSE and NOTICE; the repo adds CLA.md and TRADEMARK.md.",
+      "Added: Vercel Functions and Netlify Functions entries on the same core; an optional Upstash Redis store for the cache, rate limit and daily budget; a bounded DoH resolver for the SSRF guard.",
+      "Changed: with the shared store, the 300-crawl and 2,400-page daily budget and the 30/min per-client limit cover the whole host. Page bodies stay instance-local and never enter shared storage. Without a store, the budget stays per instance.",
+      "Fixed: BUG-22 viewer cache key, BUG-23 trailing-dot SSRF, BUG-30 forged Netlify client IP, BUG-31 negative-cache bypass, BUG-32 cold shared-store page read, BUG-33/34/35 hardening, BUG-39 stale comment.",
+      "Security: trailing-dot, private and metadata hosts are refused before any fetch; Netlify trusts context.ip, not a client-supplied header; the shared store never holds crawled HTML.",
+      "Known issues, no P0/P1: BUG-11 (OpenAPI probes ignore robots, P2) and BUG-12 (robots wildcard over-block); BUG-17 (Worker get_page refusal message on a cross-origin URL); the viewer P3s BUG-25/26/27/29; BUG-36/37 (test debt); BUG-40 (adopters workflow, ops).",
+      "Upgrade: `npx grapheway@latest`. The package API is unchanged; the demo gains two host recipes and the Apache-2.0 license.",
+      "Verification: npm and the Cloudflare Worker are the product surfaces. The Vercel and Netlify live smoke and the `mcp.grapheway.6yte96.me` DNS are pending; those host entries are code-complete, not claimed live.",
+    ],
+    href: "https://github.com/6yte96/grapheway/releases/tag/v0.4.1",
+  },
+  {
     version: "v0.4.0",
     date: "December 2026",
     title: "Open the graph, budget the host",

@@ -1,6 +1,6 @@
 {
   "name": "grapheway",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Open protocol for AI agents to discover, traverse, and act on website content as a live knowledge graph \u2014 no scraping, no fees. `npx grapheway init` mounts the surface; subpath exports: grapheway/web, grapheway/probe, grapheway/agent, grapheway/compat, grapheway/cli.",
   "type": "module",
   "private": false,
@@ -39,6 +39,7 @@
     "dist",
     "README.md",
     "LICENSE",
+    "NOTICE",
     "SECURITY.md",
     "SKILL.md"
   ],
@@ -72,7 +73,7 @@
     "edge"
   ],
   "author": "Operivora",
-  "license": "GPL-3.0",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/6yte96/grapheway.git",

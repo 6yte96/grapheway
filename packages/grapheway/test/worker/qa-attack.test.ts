@@ -383,7 +383,7 @@ describe("QA: adapter purity — clock, IP, origin, store are swappable", () => 
 // ── Fail-closed: store throws after a successful crawl ──
 
 describe("QA: store throw mid-crawl", () => {
-  test("a store throw during page-body caching is a 503, never a partial 200", async () => {
+  test("a store throw during snapshot caching is a 503, never a partial 200", async () => {
     const stub = stubFetch(site(3));
     try {
       let now = START;
@@ -401,7 +401,11 @@ describe("QA: store throw mid-crawl", () => {
         },
         set: (key, value, expiresAt, t) => {
           sets++;
-          if (sets > 3) throw new Error("kv write failed"); // budget counters fit, page bodies do not
+          // Budget counters fit; the snapshot write fails. Page bodies are
+          // instance-local now, so they never reach a shared store.
+          if (key.startsWith("cache:") && key !== "cache:index") {
+            throw new Error("kv write failed");
+          }
           map.set(key, { value, expiresAt });
           void t;
         },
@@ -510,6 +514,40 @@ describe("QA: deadline refusal contract (BUG-19)", () => {
       expect(retry.status).toBe(503);
       expect(retry.headers.get("retry-after")).toBe(retryAfter);
       expect(stub.pageRequests().length).toBeGreaterThan(fetchesAfterFirst);
+    } finally {
+      stub.restore();
+    }
+  });
+});
+
+// ── Negative-cache respellings (BUG-31) ──
+
+describe("QA: negative-cache respellings (BUG-31)", () => {
+  test("a trailing dot or an empty query cannot force a new crawl inside 60 s", async () => {
+    const failing: FakeSite = async (url) => {
+      const path = url.pathname;
+      if (path === "/robots.txt") return new Response("User-agent: *\nAllow: /\n");
+      return new Response("boom", { status: 500 });
+    };
+    const stub = stubFetch(failing);
+    try {
+      const h = makeHarness();
+      const first = await h.demo.fetch(request("/graph/v1?url=https://site.example"));
+      expect(first.status).toBe(502);
+      const afterFirst = stub.pageRequests().length;
+      expect(afterFirst).toBeGreaterThan(0);
+
+      for (const variant of [
+        "https://site.example.",
+        "https://site.example?",
+        "https://site.example/?",
+      ]) {
+        const res = await h.demo.fetch(
+          request(`/graph/v1?url=${encodeURIComponent(variant)}`),
+        );
+        expect(res.status, variant).toBe(502);
+        expect(stub.pageRequests().length, variant).toBe(afterFirst);
+      }
     } finally {
       stub.restore();
     }

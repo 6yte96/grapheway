@@ -38,7 +38,7 @@ Worker on the account, so the budget below is a safety control, not decoration.
 
 There is no shared counter on Free, so every counter above is per isolate. The
 numbers bound one isolate; they are not a global budget. A true global budget
-needs a shared store (0.5.0 and later).
+needs a shared store (0.4.1 and later).
 
 ## Budget and failure rules
 

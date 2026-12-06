@@ -70,12 +70,13 @@ async function main() {
     ok++;
   }
 
-  // Sync README, LICENSE and SECURITY to the package folder for npm publish
+  // Sync README, LICENSE, NOTICE and SECURITY to the package folder for npm publish
   const rootDir = join(__dirname, "..");
   await copyFile(join(rootDir, "README.md"), join(pkg, "README.md"));
   await copyFile(join(rootDir, "LICENSE"), join(pkg, "LICENSE"));
+  await copyFile(join(rootDir, "NOTICE"), join(pkg, "NOTICE"));
   await copyFile(join(rootDir, "SECURITY.md"), join(pkg, "SECURITY.md"));
-  console.log("  ✓ README.md, LICENSE & SECURITY.md synced to package");
+  console.log("  ✓ README.md, LICENSE, NOTICE & SECURITY.md synced to package");
 
   console.log(`\n  ${ok} bundles built ✓`);
 }

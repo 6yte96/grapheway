@@ -134,4 +134,12 @@ tracking or a third-party vendor badge to the project.
 
 ## License
 
-By contributing, you agree that your contributions are licensed under GPL-3.0.
+Grapheway is licensed under [Apache-2.0](LICENSE). By contributing, you agree
+that your contributions are licensed under Apache-2.0 and to the
+[Contributor License Agreement](CLA.md), which lets the project keep the work
+available under Apache-2.0 and relicense or dual-license it when needed. You
+keep copyright in your contribution.
+
+The [trademark policy](TRADEMARK.md) explains the name and brand rules: the
+Apache-2.0 license grants no trademark rights. See [NOTICE](NOTICE) for the
+attribution notice.

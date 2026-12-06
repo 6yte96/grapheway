@@ -5,6 +5,70 @@ All notable changes to Grapheway will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.4.1] - 2026-12-06
+
+### Vercel and Netlify hosts, shared KV/Upstash state
+
+#### Added
+- `deploy/vercel/`: a Vercel Edge entry on `deploy/demo-core`. One rewrite
+  carries the original path in `__gw_path`, and the entry restores it before
+  routing, so `?url=` and a POST body survive the `/api` prefix. Environment
+  parsing, the pinned origin and the kill switch match the Worker.
+- `deploy/netlify/`: a Netlify Functions v2 entry with one `config = { path:
+  "/*" }` function. `context.ip` is the trusted identity; a client-supplied
+  forwarding header cannot choose its own rate bucket.
+- `deploy/shared/`: shared-building blocks for both entries and for future
+  hosts. `resolveHost` resolves a target over DNS-over-HTTPS (2 s abort, every
+  trailing dot stripped) before a crawl, and the store has an in-process
+  implementation plus an Upstash Redis REST implementation.
+- The Upstash store holds snapshots, negative-cache entries, rate buckets and
+  daily budget counters, and reserves a page atomically before an expensive
+  read. Crawled page bodies stay instance-local and are never written to the
+  shared store.
+- With a shared store selected, the 300-crawl and 2,400-page daily budgets bind
+  the whole host and the 20-crawl per-instance backstop is skipped. Without one,
+  every number is per instance and the docs say so.
+- Host matrix tests cover both entries, the shared store, the DoH resolver, the
+  rewrite, forged forwarding headers, cold shared-store reads and a
+  non-numeric counter.
+
+#### Fixed
+- BUG-22: the snapshot, negative-cache and page-body keys share one canonical
+  target, so `?url=` spellings that differ only in case, default port, fragment
+  or trailing slashes reuse one crawl instead of starting another.
+- BUG-23: a trailing-dot FQDN is rejected by the SSRF check instead of reaching
+  a resolver, and every trailing dot is stripped before the guard runs.
+- BUG-30: the Netlify entry takes the platform-provided `context.ip` and deletes
+  the client-supplied internal header, so a forged `x-netlify-client-ip` or
+  `x-nf-client-connection-ip` cannot pick a fresh 30/min bucket.
+- BUG-31: `canonicalTarget` strips trailing dots and an empty query delimiter,
+  so `https://site.example.` and `https://site.example?` share the snapshot and
+  the 60 s negative cache with `https://site.example`.
+- BUG-32: a cold shared-store instance reserves one page from `dailyPages`
+  before a live `resources/read` fetch; an exhausted budget is a `503` with
+  `retry-after` and no outbound fetch. A failed read refunds the slot.
+- BUG-33: every consumed store counter is validated; a non-numeric value fails
+  closed with a `503` instead of producing an undefined budget.
+- BUG-34: a stalled DNS-over-HTTPS lookup aborts at 2 s instead of holding the
+  crawl open.
+- BUG-35: the deploy docs name Upstash Redis as the live shared store and the
+  legacy Vercel KV names as compatibility only. Vercel KV was sunset into
+  Upstash Redis in December 2024.
+
+#### Changed
+- License: Apache-2.0 from 0.4.1; 0.4.0 and earlier remain GPL-3.0.
+- The demo store seam accepts synchronous or asynchronous methods, so the
+  shared store typechecks without a cast.
+
+#### Notes
+- Vercel and Netlify are **recipes**, not canonical deployments. Both are
+  founder-only to deploy, both are unverified on a live account at this cut,
+  and the canonical URL stays on the Cloudflare custom domain.
+- A selected store with a missing URL or token fails closed on the first
+  expensive route; it never silently falls back to memory.
+
 ## [0.4.0] - 2026-12-03
 
 ### Host-agnostic demo, Cloudflare parity, Free-plan budget

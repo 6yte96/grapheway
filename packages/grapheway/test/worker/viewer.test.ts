@@ -138,6 +138,14 @@ describe("/graph — the human viewer", () => {
         "http://192.168.1.1/",
         "http://[::1]/",
         "http://169.254.169.254/latest/meta-data",
+        // BUG-23: a fully-qualified trailing dot must not bypass the guard.
+        "http://localhost./",
+        "http://localhost..",
+        "http://localhost.:4599/",
+        "http://metadata.google.internal./",
+        "http://metadata.google./",
+        "http://app.local./",
+        "http://service.internal./",
       ];
       for (const target of unsafe) {
         const res = await demo.fetch(request(`/graph?url=${encodeURIComponent(target)}`));
@@ -189,6 +197,77 @@ describe("/graph — the human viewer", () => {
       expect(stub.calls.filter((href) => new URL(href).hostname === "site.example").length).toBe(
         afterFirst,
       );
+    } finally {
+      stub.restore();
+    }
+  });
+
+  test("equivalent spellings of one target reuse the snapshot (BUG-22)", async () => {
+    const stub = stubFetch(site());
+    try {
+      const { demo } = makeDemo();
+      const first = await demo.fetch(request("/graph/v1/graph?url=https://site.example"));
+      expect(first.status).toBe(200);
+      const firstBody = (await first.json()) as { nodes: Array<{ id: string }> };
+      const baseline = pageRequests(stub.calls).length;
+      expect(firstBody.nodes.some((node) => node.id === "https://site.example")).toBe(true);
+
+      const variants = [
+        "https://SITE.example",
+        "https://site.example:443",
+        "https://site.example/#x",
+        "https://site.example/./",
+        "https://site.example/a/../",
+        "https://site.example/%2E/",
+        // BUG-31: WHATWG keeps a trailing dot and an empty query in href.
+        "https://site.example.",
+        "https://site.example?",
+        "https://site.example/?",
+      ];
+      for (const variant of variants) {
+        const res = await demo.fetch(
+          request(`/graph/v1/graph?url=${encodeURIComponent(variant)}`),
+        );
+        expect(res.status, variant).toBe(200);
+        const body = (await res.json()) as { nodes: Array<{ id: string }> };
+        expect(body.nodes.some((node) => node.id === "https://site.example"), variant).toBe(true);
+      }
+
+      // No respelling crawled: every variant read the one canonical snapshot.
+      expect(pageRequests(stub.calls).length).toBe(baseline);
+
+      // A different query is a different resource and still crawls.
+      const other = await demo.fetch(
+        request(`/graph/v1/graph?url=${encodeURIComponent("https://site.example/?a=1")}`),
+      );
+      expect(other.status).toBe(200);
+      expect(pageRequests(stub.calls).length).toBeGreaterThan(baseline);
+    } finally {
+      stub.restore();
+    }
+  });
+
+  test("resolveHost receives the normalized name, and a trailing-dot literal is not resolved (BUG-23)", async () => {
+    const stub = stubFetch(site());
+    const seen: string[] = [];
+    try {
+      const { demo } = makeDemo({}, {
+        resolveHost: async (hostname) => {
+          seen.push(hostname);
+          return ["93.184.216.34"];
+        },
+      });
+      const res = await demo.fetch(
+        request(`/graph/v1/graph?url=${encodeURIComponent("https://site.example.")}`),
+      );
+      expect(res.status).toBe(200);
+      expect(seen).toEqual(["site.example"]);
+
+      const blocked = await demo.fetch(
+        request(`/graph/v1/graph?url=${encodeURIComponent("http://localhost./")}`),
+      );
+      expect(blocked.status).toBe(400);
+      expect(seen).toEqual(["site.example"]);
     } finally {
       stub.restore();
     }
@@ -261,6 +340,9 @@ describe("/graph data endpoints", () => {
         "/graph/v1/edges?url=http://10.0.0.5&id=x",
         "/graph/v1/path?url=file:///etc/passwd&from=a&to=b",
         "/agent/info?url=javascript:alert(1)",
+        "/graph/v1/graph?url=http://localhost./",
+        "/graph/v1/search?url=http://metadata.google.internal./&q=x",
+        "/agent/info?url=http://service.internal./",
       ]) {
         const res = await demo.fetch(request(path));
         expect(res.status, path).toBe(400);
