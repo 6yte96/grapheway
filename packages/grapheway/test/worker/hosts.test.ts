@@ -31,7 +31,7 @@ import {
 } from "../../../../deploy/shared/upstash.ts";
 import { GRAPHEWAY_VERSION } from "../../src/core/index.ts";
 
-// ── 0.5.0 host entries: Vercel, Netlify, KV/Upstash ──
+// ── 0.4.1 host entries: Vercel, Netlify, KV/Upstash ──
 //
 // Hermetic only: fake requests, fake env, fake site, fake store, no account.
 // The 0.4.0 18-test parity oracle in `demo.test.ts` still runs unchanged; this
