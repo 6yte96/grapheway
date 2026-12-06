@@ -14,7 +14,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://grapheway-mcp.usmani3923.workers.dev/mcp?url={url}",
+      "url": "https://grapheway-mcp.vercel.app/mcp?url={url}",
       "variables": {
         "url": {
           "description": "Public website URL to probe into a graph",

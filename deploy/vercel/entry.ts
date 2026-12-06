@@ -1,9 +1,11 @@
 /**
- * Grapheway Hosted MCP — the Vercel entry.
+ * Grapheway Hosted MCP — the Vercel handler source.
  *
- * Vercel Edge calls the default export with a Web `Request` and returns our
- * `Response`. All behaviour lives in `deploy/demo-core`; this file only reads
- * the environment and rebuilds the pre-rewrite path.
+ * Bundled to `handler.js`; `api/index.js` is the static Vercel entry that
+ * declares the Edge runtime. Vercel Edge calls the default export with a Web
+ * `Request` and returns our `Response`. All behaviour lives in
+ * `deploy/demo-core`; this file only reads the environment and rebuilds the
+ * pre-rewrite path.
  *
  * `vercel.json` rewrites every public path to `/api` and carries the original
  * path in `__gw_path`, so a function hosted at `/api` can still route
@@ -11,10 +13,13 @@
  * the request.
  */
 
-import { createHostedDemo, type HostedDemo } from "../../demo-core/src/index.ts";
-import { vercelAdapter, type VercelEnv, type VercelOptions } from "../src/env.ts";
+import { createHostedDemo, type HostedDemo } from "../demo-core/src/index.ts";
+import { vercelAdapter, type VercelEnv, type VercelOptions } from "./src/env.ts";
 
-/** Edge runtime is required for the Web `Request`/`Response` handler. */
+/**
+ * Mirrors the literal in `api/index.js`, which is the file Vercel reads. Kept
+ * here so the host test asserts the same runtime the deployment declares.
+ */
 export const config = { runtime: "edge" as const };
 
 /** The query key that carries the pre-rewrite pathname. */

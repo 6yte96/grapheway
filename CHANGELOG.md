@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The hosted demo moved from the Cloudflare Worker to Vercel at
+  `https://grapheway-mcp.vercel.app`; the project's Worker was retired. The
+  demo uses the in-process memory store, so its daily budget and rate limit are
+  per instance.
+- `deploy/vercel`: the Edge entry is prebuilt into `api/handler.js` because
+  Vercel uploads only the project directory. `bun run check:edge` fails when the
+  bundle is stale.
+
 ## [0.4.1] - 2026-12-06
 
 ### Vercel and Netlify hosts, shared KV/Upstash state

@@ -209,7 +209,7 @@ teams that the site is agent-ready.
 If you want to see the result first, connect an agent to the hosted demo:
 
 ```text
-https://grapheway-mcp.usmani3923.workers.dev/mcp?url=https://expressjs.com
+https://grapheway-mcp.vercel.app/mcp?url=https://expressjs.com
 ```
 
 Swap the `url` parameter for your own site.
