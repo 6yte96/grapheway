@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The hosted demo moved from the Cloudflare Worker to Vercel at
-  `https://grapheway-mcp.vercel.app`; the project's Worker was retired. The
+  `https://mcp.grapheway.6yte96.me`; the project's Worker was retired. The
   demo uses the in-process memory store, so its daily budget and rate limit are
   per instance.
 - `deploy/vercel`: the Edge entry is prebuilt into `api/handler.js` because

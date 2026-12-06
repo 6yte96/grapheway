@@ -105,7 +105,7 @@ That turns any public site into the same map and serves it locally — no involv
 Use the hosted demo. No install:
 
 ```text
-https://grapheway-mcp.vercel.app/mcp?url=https://expressjs.com
+https://mcp.grapheway.6yte96.me/mcp?url=https://expressjs.com
 ```
 
 Paste this into Cursor, Claude Desktop, VS Code or any MCP client:
@@ -114,7 +114,7 @@ Paste this into Cursor, Claude Desktop, VS Code or any MCP client:
 {
   "mcpServers": {
     "grapheway": {
-      "url": "https://grapheway-mcp.vercel.app/mcp?url=https://expressjs.com"
+      "url": "https://mcp.grapheway.6yte96.me/mcp?url=https://expressjs.com"
     }
   }
 }
