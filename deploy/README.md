@@ -18,14 +18,14 @@ after two releases of drift.
 
 ## The hosted demo
 
-The project's hosted demo is **https://grapheway-mcp.vercel.app**, the Vercel
+The project's hosted demo is **https://mcp.grapheway.6yte96.me**, the Vercel
 Edge entry in [`vercel`](./vercel). The Cloudflare Worker at
 `grapheway-mcp.usmani3923.workers.dev` was retired on 2026-12-06 and the Worker
 was deleted. `server.json`, the README and the docs point at the Vercel host.
 
-`mcp.grapheway.6yte96.me` remains the intended custom domain. It has no DNS
-record yet; pointing it at Vercel is a founder step. Until then the
-`vercel.app` URL is canonical.
+`mcp.grapheway.6yte96.me` is the canonical host, live since 2026-12-06. The
+`grapheway-mcp.vercel.app` URL is an alias. The domain is attached to the
+Vercel project and serves the 0.4.1 demo with a valid certificate.
 
 Rules:
 
@@ -41,8 +41,8 @@ Rules:
    the `GRAPHEWAY_DEMO_DISABLED` kill switch.
 
 The Vercel demo was deployed on 2026-12-06 with the founder's Vercel account.
-The custom domain, a paid plan and the MCP registry republish still need the
-founder.
+The custom domain is live; a paid plan and the MCP registry republish still
+need the founder.
 
 ## Shared state, honestly
 

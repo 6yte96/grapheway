@@ -474,7 +474,7 @@ A public grapheway MCP endpoint is running on Vercel. Change the `url`
 parameter to any public site:
 
 ```
-https://grapheway-mcp.vercel.app/mcp?url=https://expressjs.com
+https://mcp.grapheway.6yte96.me/mcp?url=https://expressjs.com
 ```
 
 Add it as a **streamable HTTP** MCP server in Cursor, Claude Desktop, VS Code

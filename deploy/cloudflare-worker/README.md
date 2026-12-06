@@ -1,7 +1,7 @@
 # Grapheway Hosted MCP (Cloudflare Worker)
 
 > **Retired as the project's hosted demo on 2026-12-06.** The live demo moved
-> to Vercel at `https://grapheway-mcp.vercel.app`, and the project's Worker was
+> to Vercel at `https://mcp.grapheway.6yte96.me`, and the project's Worker was
 > deleted. This recipe still deploys under your own Cloudflare account.
 
 A zero-install remote MCP endpoint:

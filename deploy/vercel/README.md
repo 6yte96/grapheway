@@ -1,6 +1,6 @@
 # Grapheway Hosted MCP (Vercel)
 
-The live hosted demo: **https://grapheway-mcp.vercel.app**. A thin Vercel Edge
+The live hosted demo: **https://mcp.grapheway.6yte96.me**. A thin Vercel Edge
 entry on [`deploy/demo-core`](../demo-core). It serves the same routes, status
 codes, MCP surface, SSRF guard and budget as the Cloudflare Worker entry. The
 entry is also a recipe for self-hosting on your own Vercel account.
@@ -76,9 +76,9 @@ route returns `503`, it never falls back to memory.
 
 ## Limits and wording
 
-- **Vercel Hobby is non-commercial (ToS §4)** and the URL can disappear. The
-  `vercel.app` host is canonical until `mcp.grapheway.6yte96.me` is attached;
-  that DNS change and a paid plan are founder decisions.
+- **Vercel Hobby is non-commercial (ToS §4)** and the URL can disappear.
+  `mcp.grapheway.6yte96.me` is canonical and the `vercel.app` host is an alias;
+  a paid plan is a founder decision.
 - Edge code size: 1 MB Hobby. Edge executes in the request region; cold starts
   are accepted.
 - Edge must start responding within 25 s; the core's whole-crawl deadline is
@@ -97,13 +97,14 @@ back the previous deployment in the Vercel dashboard. Expected: `503` with
 
 ## Status
 
-Live since 2026-12-06 at `https://grapheway-mcp.vercel.app`: Edge runtime,
+Live since 2026-12-06 at `https://mcp.grapheway.6yte96.me` (custom domain,
+valid certificate; `grapheway-mcp.vercel.app` is an alias): Edge runtime,
 version 0.4.1, pinned origin, in-process memory store. Verified live:
-`/health`, `?url=` through the rewrite on GET and MCP POST, `/graph`,
-`/graph/v1/graph?url=https://expressjs.com` (233 nodes, 611 edges, 6.1 s),
-MCP `initialize` / `tools/list` / `tools/call`, `OPTIONS /mcp`, the 404 body,
-and the SSRF rejects (`169.254.169.254`, `localhost`, `file:`). The Cloudflare
-Worker was deleted the same day.
+custom-domain HTTPS (5/5), `/health`, `?url=` through the rewrite on GET and
+MCP POST, `/graph`, `/graph/v1/graph?url=https://expressjs.com` (233 nodes,
+611 edges, 6.1 s), MCP `initialize` / `tools/list` / `tools/call`,
+`OPTIONS /mcp`, the 404 body, and the SSRF rejects (`169.254.169.254`,
+`localhost`, `file:`). The Cloudflare Worker was deleted the same day.
 
 Not verified live: the kill switch (`GRAPHEWAY_DEMO_DISABLED=1`) and a shared
 Upstash store. Both are covered by the demo-core tests.

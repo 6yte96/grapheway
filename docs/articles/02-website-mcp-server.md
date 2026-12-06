@@ -39,7 +39,7 @@ The same server can also expose the site's own actions, such as "check status,"
 The fastest way to see it work is the hosted MCP endpoint:
 
 ```text
-https://grapheway-mcp.vercel.app/mcp?url=https://expressjs.com
+https://mcp.grapheway.6yte96.me/mcp?url=https://expressjs.com
 ```
 
 Paste this into Cursor, Claude Desktop, VS Code or any MCP client:
@@ -48,7 +48,7 @@ Paste this into Cursor, Claude Desktop, VS Code or any MCP client:
 {
   "mcpServers": {
     "grapheway-express": {
-      "url": "https://grapheway-mcp.vercel.app/mcp?url=https://expressjs.com"
+      "url": "https://mcp.grapheway.6yte96.me/mcp?url=https://expressjs.com"
     }
   }
 }
@@ -224,7 +224,7 @@ before a large rollout.
 Zero install:
 
 ```text
-https://grapheway-mcp.vercel.app/mcp?url=https://expressjs.com
+https://mcp.grapheway.6yte96.me/mcp?url=https://expressjs.com
 ```
 
 Local:
