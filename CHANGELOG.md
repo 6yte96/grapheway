@@ -69,7 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A selected store with a missing URL or token fails closed on the first
   expensive route; it never silently falls back to memory.
 
-## [0.4.0] - 2026-12-04
+## [0.4.0] - 2026-12-03
 
 ### Host-agnostic demo, Cloudflare parity, Free-plan budget
 
