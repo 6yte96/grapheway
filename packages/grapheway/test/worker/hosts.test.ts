@@ -20,7 +20,7 @@ import vercelHandler, {
   createVercelHandler,
   requestWithOriginalPath,
   REWRITE_PATH_PARAM,
-} from "../../../../deploy/vercel/api/index.ts";
+} from "../../../../deploy/vercel/entry.ts";
 import { vercelAdapter } from "../../../../deploy/vercel/src/env.ts";
 import { createDohResolver } from "../../../../deploy/shared/dns.ts";
 import { createAsyncMemoryStore } from "../../../../deploy/shared/memory.ts";

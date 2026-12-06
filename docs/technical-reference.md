@@ -470,17 +470,17 @@ corrupted stream. No port, no daemon, no account.
 
 ### Hosted demo — zero install
 
-A public grapheway MCP endpoint is running on Cloudflare Workers. Change the
-`url` parameter to any public site:
+A public grapheway MCP endpoint is running on Vercel. Change the `url`
+parameter to any public site:
 
 ```
-https://grapheway-mcp.usmani3923.workers.dev/mcp?url=https://expressjs.com
+https://grapheway-mcp.vercel.app/mcp?url=https://expressjs.com
 ```
 
 Add it as a **streamable HTTP** MCP server in Cursor, Claude Desktop, VS Code
-or any client. The Worker crawls up to 12 pages same-origin, respects
+or any client. The hosted demo crawls up to 8 pages same-origin, respects
 `robots.txt`, caches for 10 minutes and is rate-limited. No account, no
-tracking. Source and guardrails: [`deploy/cloudflare-worker`](deploy/cloudflare-worker).
+tracking. Source and guardrails: [`deploy/vercel`](deploy/vercel).
 
 ---
 

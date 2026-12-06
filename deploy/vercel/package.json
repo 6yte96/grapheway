@@ -1,4 +1,8 @@
 {
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "build:edge": "bun build entry.ts --target=browser --format=esm --outfile=handler.js",
+    "check:edge": "bun run build:edge && git diff --exit-code -- handler.js"
+  }
 }
