@@ -4,7 +4,7 @@
  * On Cloudflare Free there is no shared counter, so every counter here is
  * per isolate. The 300/day crawl and 2,400/day page numbers bound an isolate;
  * they are not a global budget, and the docs must say so. A true global
- * budget needs a shared store (0.5.0 and later).
+ * budget needs a shared store (0.4.1 and later).
  *
  * Fail-closed: a denied request or a failed store call returns 503 with a
  * `retry-after`; it never degrades into an uncounted crawl.

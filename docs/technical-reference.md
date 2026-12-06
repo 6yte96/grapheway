@@ -6,11 +6,11 @@
 [![npm downloads](https://img.shields.io/npm/dm/grapheway?color=0b0e15)](https://www.npmjs.com/package/grapheway)
 [![agent-ready sites](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2F6yte96.github.io%2Fgrapheway%2Fadopters.json&query=%24.total&label=agent-ready%20sites&color=0b0e15)](https://6yte96.github.io/grapheway/adopters/)
 [![CI](https://github.com/6yte96/grapheway/actions/workflows/ci.yml/badge.svg)](https://github.com/6yte96/grapheway/actions/workflows/ci.yml)
-[![license](https://img.shields.io/badge/license-GPL--3.0-0b0e15)](https://github.com/6yte96/grapheway/blob/main/LICENSE)
+[![license](https://img.shields.io/badge/license-Apache--2.0-0b0e15)](https://github.com/6yte96/grapheway/blob/main/LICENSE)
 
 > Open protocol for AI agents to discover, traverse, and act on website content as a live knowledge graph — no scraping, no fees. Your site opens its own door.
 
-**Status:** Beta (v0.3.2) | **Docs:** [6yte96.github.io/grapheway](https://6yte96.github.io/grapheway/) | **npm:** [grapheway](https://www.npmjs.com/package/grapheway) | **Live index:** [agent-ready sites](https://6yte96.github.io/grapheway/adopters/)
+**Status:** Beta (v0.4.1) | **Docs:** [6yte96.github.io/grapheway](https://6yte96.github.io/grapheway/) | **npm:** [grapheway](https://www.npmjs.com/package/grapheway) | **Live index:** [agent-ready sites](https://6yte96.github.io/grapheway/adopters/)
 
 **Start in 60 seconds**
 
@@ -841,4 +841,4 @@ npm i https://github.com/6yte96/grapheway/raw/dev/artifacts/grapheway-0.1.0.tgz
 
 ## License
 
-GPL-3.0
+Apache-2.0. Copyright 2026 byte96. See [LICENSE](../LICENSE), [NOTICE](../NOTICE), [CLA.md](../CLA.md) and [TRADEMARK.md](../TRADEMARK.md).

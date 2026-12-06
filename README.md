@@ -5,13 +5,13 @@
 [![npm version](https://img.shields.io/npm/v/grapheway?color=0b0e15)](https://www.npmjs.com/package/grapheway)
 [![npm downloads](https://img.shields.io/npm/dm/grapheway?color=0b0e15)](https://www.npmjs.com/package/grapheway)
 [![agent-ready sites](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2F6yte96.github.io%2Fgrapheway%2Fadopters.json&query=%24.total&label=agent-ready%20sites&color=0b0e15)](https://6yte96.github.io/grapheway/adopters/)
-[![license](https://img.shields.io/badge/license-GPL--3.0-0b0e15)](https://github.com/6yte96/grapheway/blob/main/LICENSE)
+[![license](https://img.shields.io/badge/license-Apache--2.0-0b0e15)](https://github.com/6yte96/grapheway/blob/main/LICENSE)
 [![MCP Registry](https://img.shields.io/badge/MCP%20Registry-listed-0b0e15)](https://registry.modelcontextprotocol.io/?q=grapheway)
 [![Security policy](https://img.shields.io/badge/security-policy-0b0e15)](https://github.com/6yte96/grapheway/blob/main/SECURITY.md)
 [![CodeQL](https://github.com/6yte96/grapheway/actions/workflows/codeql.yml/badge.svg)](https://github.com/6yte96/grapheway/actions/workflows/codeql.yml)
 [![6yte96/grapheway MCP server](https://glama.ai/mcp/servers/6yte96/grapheway/badges/score.svg)](https://glama.ai/mcp/servers/6yte96/grapheway)
 
-**Current release:** [`v0.3.2`](https://github.com/6yte96/grapheway/releases/tag/v0.3.2) · [npm](https://www.npmjs.com/package/grapheway) · [version.json](https://6yte96.github.io/grapheway/version.json) · [changelog](https://github.com/6yte96/grapheway/blob/main/CHANGELOG.md)
+**Current release:** [`v0.4.1`](https://github.com/6yte96/grapheway/releases/tag/v0.4.1) · [npm](https://www.npmjs.com/package/grapheway) · [version.json](https://6yte96.github.io/grapheway/version.json) · [changelog](https://github.com/6yte96/grapheway/blob/main/CHANGELOG.md)
 
 Grapheway is an open, free way for a website to describe itself to AI agents.
 
@@ -223,7 +223,7 @@ The Model Context Protocol is a common way for AI assistants to use tools and re
 A map of the site: pages and sections are the places, links are the roads between them. Agents can search the map and follow a route instead of guessing from raw HTML.
 
 **Is it free?**
-Yes. GPL-3.0. No account, no key, no paid crawler.
+Yes. Apache-2.0. No account, no key, no paid crawler.
 
 **Does the site owner have to install it?**
 No. `grapheway probe` works on any public site. The runtime makes the map permanent and live.
@@ -238,7 +238,7 @@ No. There is no telemetry. The adoption index is self-submitted and only checks 
 The runtime is yours to control, and actions are opt-in. The hosted demo applies a best-effort private-address guard, respects `robots.txt`, caps the number of pages, refuses cross-origin redirects and rate-limits the crawl routes. Cloudflare's egress rules are the primary control, not the guard.
 
 **Is it ready for production?**
-It is beta (`v0.3.2`). The core is small, tested and dependency-free. Read the [technical reference](https://github.com/6yte96/grapheway/blob/main/docs/technical-reference.md) before a large rollout.
+It is beta (`v0.4.1`). The core is small, tested and dependency-free. Read the [technical reference](https://github.com/6yte96/grapheway/blob/main/docs/technical-reference.md) before a large rollout.
 
 ---
 
@@ -266,4 +266,4 @@ If this saves you a crawler, [star the repo](https://github.com/6yte96/grapheway
 
 ## License
 
-GPL-3.0.
+Apache-2.0. Copyright 2026 byte96. See [LICENSE](https://github.com/6yte96/grapheway/blob/main/LICENSE), [NOTICE](https://github.com/6yte96/grapheway/blob/main/NOTICE), [CLA.md](https://github.com/6yte96/grapheway/blob/main/CLA.md) and [TRADEMARK.md](https://github.com/6yte96/grapheway/blob/main/TRADEMARK.md).

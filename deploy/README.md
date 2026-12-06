@@ -33,7 +33,7 @@ Rules:
 5. The canonical URL never points at a host we cannot turn off. Every entry has
    the `GRAPHEWAY_DEMO_DISABLED` kill switch.
 
-Nothing in this directory was deployed by the 0.5.0 batch. The founder's
+Nothing in this directory was deployed by the 0.4.1 batch. The founder's
 accounts, tokens and DNS are required for each live step.
 
 ## Shared state, honestly
@@ -42,7 +42,7 @@ accounts, tokens and DNS are required for each live step.
 | --- | --- | --- | --- | --- |
 | default in-process | one instance | exact | per instance | per client per instance |
 | Upstash Redis (Vercel Marketplace) | all instances | exact, atomic | host-wide | per client, host-wide |
-| Cloudflare KV (not used in 0.5.0) | all isolates | eventually consistent | host-wide (eventual) | approximate |
+| Cloudflare KV (not used in 0.4.1) | all isolates | eventually consistent | host-wide (eventual) | approximate |
 
 The core's `DemoStore.shared` flag is what changes the wording: with a shared
 store the 300 crawls/day and 2,400 pages/day bound the host and the 20-crawl

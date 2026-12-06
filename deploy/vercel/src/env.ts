@@ -26,7 +26,7 @@ export type VercelEnv = EnvMap;
 export interface VercelOptions {
   /** Injectable fetch for the store and the resolver in tests. */
   fetch?: typeof fetch;
-  /** Per-request `context.waitUntil`; no background work ships in 0.5.0. */
+  /** Per-request `context.waitUntil`; no background work ships in 0.4.1. */
   waitUntil?: (promise: Promise<unknown>) => void;
   /** Injectable resolver for tests; overrides the DoH default. */
   resolveHost?: (hostname: string) => Promise<string[]>;
