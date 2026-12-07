@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `deploy/deno/`: a Deno entry on `deploy/demo-core`. `Deno.serve` hands the
+  request to the same routes, statuses, MCP surface and SSRF guard; the entry
+  maps `x-forwarded-for` and the socket address, the pinned origin, the Upstash
+  store and the DoH resolver. It is a recipe: Deno Deploy shuts down around
+  April 2027, and the entry remains for self-hosted Deno.
+
 ### Changed
 - The hosted demo moved from the Cloudflare Worker to Vercel at
   `https://mcp.grapheway.6yte96.me`; the project's Worker was retired. The

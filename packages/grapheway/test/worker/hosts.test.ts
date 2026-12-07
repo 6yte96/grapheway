@@ -12,6 +12,12 @@ import netlifyHandler, {
   createNetlifyHandler,
 } from "../../../../deploy/netlify/netlify/functions/demo.ts";
 import {
+  createDenoHandler,
+  REMOTE_ADDR_HEADER,
+  withRemoteAddr,
+} from "../../../../deploy/deno/handler.ts";
+import { denoAdapter } from "../../../../deploy/deno/src/env.ts";
+import {
   netlifyAdapter,
   withClientIp,
 } from "../../../../deploy/netlify/src/env.ts";
@@ -142,9 +148,24 @@ function makeNetlify(
   );
 }
 
+function makeDeno(
+  env: Record<string, string | undefined> = {},
+  options: Parameters<typeof denoAdapter>[1] = {},
+): DemoAdapter {
+  return denoAdapter(
+    {
+      GRAPHEWAY_DEMO_ORIGIN: "https://deno.example",
+      GRAPHEWAY_DEMO_RESOLVE: "off",
+      ...env,
+    },
+    options,
+  );
+}
+
 const HOSTS: Array<[string, () => DemoAdapter, string]> = [
   ["vercel", () => makeVercel(), "x-vercel-forwarded-for"],
   ["netlify", () => makeNetlify(), "x-nf-client-connection-ip"],
+  ["deno", () => makeDeno(), "x-forwarded-for"],
 ];
 
 // ── Adapter mapping ──
@@ -232,6 +253,34 @@ describe("Netlify adapter", () => {
       "https://site.netlify.app",
     );
     expect(makeNetlify({ GRAPHEWAY_DEMO_DAILY_CRAWLS: "7" }).budget).toEqual({ dailyCrawls: 7 });
+  });
+});
+
+describe("Deno adapter", () => {
+  test("reads x-forwarded-for, then the socket fallback, then one bucket", () => {
+    const adapter = makeDeno();
+    expect(adapter.name).toBe("deno");
+    expect(
+      adapter.clientIp(
+        new Request("https://demo.example", {
+          headers: { "x-forwarded-for": "203.0.113.9, 10.0.0.1" },
+        }),
+      ),
+    ).toBe("203.0.113.9");
+    expect(
+      adapter.clientIp(
+        new Request("https://demo.example", { headers: { "x-deno-remote-addr": "203.0.113.10" } }),
+      ),
+    ).toBe("203.0.113.10");
+    expect(adapter.clientIp(new Request("https://demo.example"))).toBe("unknown");
+  });
+
+  test("pins the origin from env, keeps an invalid fallback, and maps the budget", () => {
+    expect(makeDeno().origin).toBe("https://deno.example");
+    expect(makeDeno({ GRAPHEWAY_DEMO_ORIGIN: "deno.example/" }).origin).toBe("https://deno.example");
+    expect(denoAdapter({}).origin).toBe("https://demo.invalid");
+    expect(makeDeno({ GRAPHEWAY_DEMO_DAILY_CRAWLS: "7" }).budget).toEqual({ dailyCrawls: 7 });
+    expect(makeDeno({ GRAPHEWAY_DEMO_DISABLED: "yes" }).disabled).toBe(true);
   });
 });
 
@@ -566,6 +615,70 @@ describe("Netlify entry", () => {
           }),
         }),
         { ip: "203.0.113.53" },
+      );
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as any).result).toBeDefined();
+    } finally {
+      stub.restore();
+    }
+  });
+});
+
+// ── The thin Deno entry ──
+
+describe("Deno entry", () => {
+  test("serves health and discovery with the env from main", async () => {
+    const handler = createDenoHandler({
+      GRAPHEWAY_DEMO_ORIGIN: "https://deno.example",
+      GRAPHEWAY_DEMO_RESOLVE: "off",
+    });
+    const health = await handler(request("/health"));
+    expect(health.status).toBe(200);
+    expect(((await health.json()) as any).version).toBe(GRAPHEWAY_VERSION);
+
+    const discovery = await handler(request("/.well-known/agent"));
+    expect(discovery.status).toBe(200);
+    expect(((await discovery.json()) as any).url).toBe("https://deno.example");
+  });
+
+  test("the runtime address replaces a forged internal header", () => {
+    const forged = new Request("https://demo.example/health", {
+      headers: { [REMOTE_ADDR_HEADER]: "203.0.113.99" },
+    });
+    const rebuilt = withRemoteAddr(forged, { remoteAddr: { hostname: "203.0.113.7" } });
+    expect(rebuilt.headers.get(REMOTE_ADDR_HEADER)).toBe("203.0.113.7");
+  });
+
+  test("a forged internal header is removed when the runtime has no address", () => {
+    const forged = new Request("https://demo.example/health", {
+      headers: { [REMOTE_ADDR_HEADER]: "203.0.113.99" },
+    });
+    expect(withRemoteAddr(forged, {}).headers.get(REMOTE_ADDR_HEADER)).toBeNull();
+  });
+
+  test("a POST body survives the request rebuild", async () => {
+    const stub = stubFetch(site(2));
+    try {
+      const handler = createDenoHandler({
+        GRAPHEWAY_DEMO_ORIGIN: "https://pinned.example",
+        GRAPHEWAY_DEMO_RESOLVE: "off",
+      });
+      const res = await handler(
+        request("/mcp?url=https%3A%2F%2Fsite.example", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "initialize",
+            params: {
+              protocolVersion: "2025-03-26",
+              capabilities: {},
+              clientInfo: { name: "test", version: "1" },
+            },
+          }),
+        }),
+        { remoteAddr: { hostname: "203.0.113.7" } },
       );
       expect(res.status).toBe(200);
       expect(((await res.json()) as any).result).toBeDefined();
