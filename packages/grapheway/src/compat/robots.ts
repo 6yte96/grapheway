@@ -1,4 +1,5 @@
 import type { GraphewayConfig } from "../core/index.js";
+import { matchesRobotsPath } from "../core/robots.ts";
 import { TRAINING_CRAWLERS, SEARCH_CRAWLERS, USER_TRIGGERED } from "./agents.ts";
 
 /**
@@ -136,13 +137,9 @@ function rulesFor(groups: RobotsGroup[], agent: string): RobotsGroup["rules"] {
   return rules;
 }
 
-/** Prefix/wildcard match, enough for the `Disallow: /` family of rules. */
+/** RFC 9309 path match, shared with the probe (BUG-12). */
 function matchesRule(rulePath: string, path: string): boolean {
-  if (!rulePath) return false;
-  const star = rulePath.indexOf("*");
-  const prefix = star === -1 ? rulePath : rulePath.slice(0, star);
-  if (!prefix || prefix === "/") return true;
-  return path.startsWith(prefix);
+  return matchesRobotsPath(rulePath, path);
 }
 
 /** May this agent fetch `path`? Longest match wins; a tie allows. */
