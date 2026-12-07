@@ -25,7 +25,7 @@ was deleted. `server.json`, the README and the docs point at the Vercel host.
 
 `mcp.grapheway.6yte96.me` is the canonical host, live since 2026-12-06. The
 `grapheway-mcp.vercel.app` URL is an alias. The domain is attached to the
-Vercel project and serves the 0.4.1 demo with a valid certificate.
+Vercel project and serves the 0.4.2 demo with a valid certificate.
 
 Rules:
 

@@ -99,7 +99,7 @@ back the previous deployment in the Vercel dashboard. Expected: `503` with
 
 Live since 2026-12-06 at `https://mcp.grapheway.6yte96.me` (custom domain,
 valid certificate; `grapheway-mcp.vercel.app` is an alias): Edge runtime,
-version 0.4.1, pinned origin, in-process memory store. Verified live:
+version 0.4.2, pinned origin, in-process memory store. Verified live:
 custom-domain HTTPS (5/5), `/health`, `?url=` through the rewrite on GET and
 MCP POST, `/graph`, `/graph/v1/graph?url=https://expressjs.com` (233 nodes,
 611 edges, 6.1 s), MCP `initialize` / `tools/list` / `tools/call`,
