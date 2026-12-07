@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build:node": "bun build entry.ts --target=node --format=esm --outfile=main.js",
+    "check:node": "bun run build:node && git diff --exit-code -- main.js",
+    "start": "node main.js"
+  }
+}
