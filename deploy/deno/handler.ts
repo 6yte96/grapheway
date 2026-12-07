@@ -1,7 +1,7 @@
 /**
  * Grapheway Hosted MCP — the Deno entry.
  *
- * `Deno.serve` in `main.ts` calls this handler with a Web `Request` and the
+ * `Deno.serve` in `entry.ts` calls this handler with a Web `Request` and the
  * runtime's connection info. The handler rebuilds the request with the socket
  * address as an internal header, deletes any client-supplied copy, then hands
  * the request to `deploy/demo-core`.

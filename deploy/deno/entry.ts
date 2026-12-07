@@ -1,10 +1,11 @@
 /**
  * Deno Deploy / self-hosted Deno entry point.
  *
- * Deno Deploy runs the configured dynamic entrypoint with `deno run`, so a
- * top-level `Deno.serve` starts the app. The runtime global is declared here,
- * at the edge of the repo, so `deploy/demo-core` and the handler stay portable
- * and type-check without Deno's type package.
+ * `main.js` is the committed, self-contained bundle of this file; Deno runs
+ * that bundle. This source is the readable version and is type-checked with
+ * the rest of the repo. The runtime global is declared here, at the edge of
+ * the repo, so `deploy/demo-core` and the handler stay portable and do not
+ * depend on Deno's type package.
  */
 
 import { createDenoHandler, type DenoInfo } from "./handler.ts";

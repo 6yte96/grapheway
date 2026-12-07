@@ -5,18 +5,27 @@ All notable changes to Grapheway will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
 ## [0.4.2] - 2026-12-07
 
-### Deno host entry
+### Added
 
-#### Added
 - `deploy/deno/`: a Deno entry on `deploy/demo-core`. `Deno.serve` hands the
   request to the same routes, statuses, MCP surface and SSRF guard; the entry
   maps `x-forwarded-for` and the socket address, the pinned origin, the Upstash
   store and the DoH resolver. It is a recipe: Deno Deploy shuts down around
   April 2027, and the entry remains for self-hosted Deno.
+- `deploy/deno/main.js`: the committed, self-contained bundle of `entry.ts`.
+  `bun run build:deno` regenerates it and `bun run check:deno` fails when it is
+  stale. It runs on Deno with no import map, no `--sloppy-imports` and no
+  `node_modules`.
+- The host contract suite runs the same assertions for Deno as Vercel and
+  Netlify: routes, statuses, SSRF, viewer, MCP, rate bucket, budget and kill
+  switch.
 
-#### Changed
+### Changed
+
 - The hosted demo moved from the Cloudflare Worker to Vercel at
   `https://mcp.grapheway.6yte96.me`; the project's Worker was retired. The
   demo uses the in-process memory store, so its daily budget and rate limit are
@@ -24,8 +33,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `deploy/vercel`: the Edge entry is prebuilt into `api/handler.js` because
   Vercel uploads only the project directory. `bun run check:edge` fails when the
   bundle is stale.
-
-## [Unreleased]
 
 ## [0.4.1] - 2026-12-06
 

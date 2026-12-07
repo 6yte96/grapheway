@@ -17,7 +17,7 @@ export const releases: Release[] = [
     summary:
       "The demo core now also ships a Deno entry on the same host-neutral adapter: Deno.serve hands requests to the same routes, statuses, MCP surface and SSRF guard, with x-forwarded-for and socket-address mapping, a pinned origin, an Upstash store and a bounded DoH resolver. A recipe for self-hosted Deno; Deno Deploy shuts down around April 2027.",
     points: [
-      "Added: deploy/deno/ — a Deno entry on deploy/demo-core running the same core, routes and guards as the Vercel and Netlify entries; x-forwarded-for and socket fallback, pinned origin, Upstash store and DoH resolver.",
+      "Added: deploy/deno/, a Deno entry on deploy/demo-core running the same core, routes and guards as the Vercel and Netlify entries. It ships as a self-contained main.js bundle with x-forwarded-for and socket fallback, a pinned origin, an Upstash store and a DoH resolver.",
       "Changed: hosted demo on Vercel at mcp.grapheway.6yte96.me; the Cloudflare Worker was retired.",
       "Known issues, no P0/P1: Deno Deploy shuts down around April 2027; the entry is a recipe, not the canonical host; BUG-11 and BUG-12 remain open.",
     ],
