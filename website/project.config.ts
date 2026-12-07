@@ -135,7 +135,7 @@ export const PROJECT_CONFIG: ProjectConfig = {
     ],
     url: "https://grapheway.6yte96.me/",
     author: "6yte96",
-    version: "v0.4.0 (Beta)",
+    version: "v0.4.2 (Beta)",
   },
   brand: {
     name: "grapheway",
