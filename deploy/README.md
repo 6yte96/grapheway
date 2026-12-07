@@ -7,9 +7,9 @@ One core, one adapter, thin labelled entries. The demo core is
 | --- | --- | --- | --- |
 | [`vercel`](./vercel) | supported, live demo host | founder-only | memory (per instance) or Upstash (shared) |
 | [`cloudflare-worker`](./cloudflare-worker) | supported (self-host) | your account | per-isolate memory or KV |
-| `node` / `bun` | supported (0.6.0) | native runtime | memory or shared |
+| `node` / `bun` | supported (0.4.x) | native runtime | memory or shared |
 | [`netlify`](./netlify) | recipe | founder-only | memory or Upstash (shared) |
-| Deno | recipe (0.6.0) | founder-only | Deno KV or shared |
+| [`deno`](./deno) | recipe (0.4.2) | founder-only | memory or Upstash (shared) |
 | Lambda, Fly.io, Cloud Run | community | not ours | none promised |
 
 A recipe is in the repo and builds without secrets. It is not a canonical
