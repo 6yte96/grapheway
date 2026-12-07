@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-07
+
+### Changed
+
+- The README, on GitHub and npm, now leads with AI visibility: the customer
+  problem, the three parts (discovered, represented, recommended), the audit
+  and the public 30-site readiness index. It documents the 0.4 route table,
+  the host entries and the Vercel demo, and removes the retired Worker URL.
+  No runtime change.
+
 ## [0.4.2] - 2026-12-07
 
 ### Added
