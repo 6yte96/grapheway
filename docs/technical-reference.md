@@ -10,7 +10,7 @@
 
 > Open protocol for AI agents to discover, traverse, and act on website content as a live knowledge graph — no scraping, no fees. Your site opens its own door.
 
-**Status:** Beta (v0.4.2) | **Docs:** [grapheway.6yte96.me](https://grapheway.6yte96.me/) | **npm:** [grapheway](https://www.npmjs.com/package/grapheway) | **Live index:** [agent-ready sites](https://grapheway.6yte96.me/adopters/)
+**Status:** Beta (v0.4.3) | **Docs:** [grapheway.6yte96.me](https://grapheway.6yte96.me/) | **npm:** [grapheway](https://www.npmjs.com/package/grapheway) | **Live index:** [agent-ready sites](https://grapheway.6yte96.me/adopters/)
 
 **Start in 60 seconds**
 

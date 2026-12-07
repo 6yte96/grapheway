@@ -11,7 +11,7 @@
 [![CodeQL](https://github.com/6yte96/grapheway/actions/workflows/codeql.yml/badge.svg)](https://github.com/6yte96/grapheway/actions/workflows/codeql.yml)
 [![6yte96/grapheway MCP server](https://glama.ai/mcp/servers/6yte96/grapheway/badges/score.svg)](https://glama.ai/mcp/servers/6yte96/grapheway)
 
-**Current release:** [`v0.4.2`](https://github.com/6yte96/grapheway/releases/tag/v0.4.2) · [npm](https://www.npmjs.com/package/grapheway) · [version.json](https://grapheway.6yte96.me/version.json) · [changelog](https://github.com/6yte96/grapheway/blob/main/CHANGELOG.md)
+**Current release:** [`v0.4.3`](https://github.com/6yte96/grapheway/releases/tag/v0.4.3) · [npm](https://www.npmjs.com/package/grapheway) · [version.json](https://grapheway.6yte96.me/version.json) · [changelog](https://github.com/6yte96/grapheway/blob/main/CHANGELOG.md)
 
 Your customers ask AI before they visit your site. The assistant answers from
 whatever it can find, often a stale scrape that misses current pricing, shipped
@@ -383,7 +383,7 @@ instead of downloading markup. Answers cite current pages instead of a stale
 scrape. Customers land on the right page with the right expectation.
 
 **Is it ready for production?**
-It is beta (`v0.4.2`). The core is small, tested and dependency-free. Read the
+It is beta (`v0.4.3`). The core is small, tested and dependency-free. Read the
 [technical reference](https://github.com/6yte96/grapheway/blob/main/docs/technical-reference.md)
 before a large rollout.
 

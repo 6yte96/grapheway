@@ -50,7 +50,7 @@ function absoluteOrigin(raw) {
 }
 
 // ../../packages/grapheway/src/core/types.ts
-var GRAPHEWAY_VERSION = "0.4.2";
+var GRAPHEWAY_VERSION = "0.4.3";
 var MANIFEST_VERSION = GRAPHEWAY_VERSION;
 // ../../packages/grapheway/src/core/url.ts
 function trimTrailingSlashes(value) {
