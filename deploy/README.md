@@ -7,7 +7,7 @@ One core, one adapter, thin labelled entries. The demo core is
 | --- | --- | --- | --- |
 | [`vercel`](./vercel) | supported, live demo host | founder-only | memory (per instance) or Upstash (shared) |
 | [`cloudflare-worker`](./cloudflare-worker) | supported (self-host) | your account | per-isolate memory or KV |
-| `node` / `bun` | supported (0.4.x) | native runtime | memory or shared |
+| [`node`](./node) | supported (self-host, 0.4.2) | your runtime | memory or Upstash (shared) |
 | [`netlify`](./netlify) | recipe | founder-only | memory or Upstash (shared) |
 | [`deno`](./deno) | recipe (0.4.2) | founder-only | memory or Upstash (shared) |
 | Lambda, Fly.io, Cloud Run | community | not ours | none promised |
@@ -68,7 +68,9 @@ The entries share these names:
 
 | Variable | Meaning |
 | --- | --- |
+| `PORT` | Node/Bun listener port; the fallback origin is `http://localhost:<PORT>`. |
 | `GRAPHEWAY_DEMO_ORIGIN` | Pinned public origin. Required for a real deployment. |
+| `GRAPHEWAY_DEMO_TRUST_PROXY` | Node/Bun only: read `x-forwarded-for`. Set it only behind an overwriting proxy. |
 | `GRAPHEWAY_DEMO_DAILY_CRAWLS`, `GRAPHEWAY_DEMO_DAILY_PAGES`, `GRAPHEWAY_DEMO_ISOLATE_CRAWLS` | Budget overrides. |
 | `GRAPHEWAY_DEMO_DISABLED` | Kill switch. |
 | `GRAPHEWAY_DEMO_STORE` | `upstash`, `kv` or `memory` (default). |
