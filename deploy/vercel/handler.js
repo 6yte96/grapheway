@@ -513,6 +513,31 @@ function buildDiscovery(config, graph, serveOrigin) {
     auth: "open"
   };
 }
+// ../../packages/grapheway/src/core/robots.ts
+function escapeLiteral(literal) {
+  return literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function matchesRobotsPath(rulePath, path) {
+  if (!rulePath)
+    return false;
+  const anchored = rulePath.endsWith("$");
+  const body = anchored ? rulePath.slice(0, -1) : rulePath;
+  let pattern = "^";
+  let cursor = 0;
+  for (;; ) {
+    const star = body.indexOf("*", cursor);
+    const literal = star === -1 ? body.slice(cursor) : body.slice(cursor, star);
+    pattern += escapeLiteral(literal);
+    if (star === -1)
+      break;
+    pattern += ".*";
+    cursor = star + 1;
+  }
+  if (anchored)
+    pattern += "$";
+  return new RegExp(pattern).test(path);
+}
+
 // ../../packages/grapheway/src/web/html.ts
 var SKIP_CONTENT = new Set(["script", "style", "noscript"]);
 var NAMED_ENTITIES = {
@@ -1197,7 +1222,7 @@ function blockedByRobots(path, rules) {
   if (rules.length === 0)
     return false;
   const normalized = path.split("#")[0] ?? path;
-  return rules.some((r) => normalized.startsWith(r));
+  return rules.some((r) => matchesRobotsPath(r, normalized));
 }
 function tryParseSpec(text) {
   const trimmed = text.trim();
@@ -1240,7 +1265,10 @@ async function crawlSite(origin, options = {}) {
     let openApi;
     let openApiUrl;
     const probeBatch = async (paths) => {
-      const results = await Promise.all(paths.map(async (p) => ({ p, res: await fetchWithStatus(`${root}${p}`, ctx) })));
+      const allowed = paths.filter((p) => !blockedByRobots(p, robotsRules));
+      if (allowed.length === 0)
+        return false;
+      const results = await Promise.all(allowed.map(async (p) => ({ p, res: await fetchWithStatus(`${root}${p}`, ctx) })));
       for (const { p, res } of results) {
         if (!res.ok)
           continue;

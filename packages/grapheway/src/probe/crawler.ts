@@ -8,6 +8,7 @@
  */
 
 import { trimTrailingSlashes } from "../core/index.js";
+import { matchesRobotsPath } from "../core/robots.ts";
 import { extractPage, isFetchableUrl, type PageKnowledge } from "./html.ts";
 
 export interface CrawlOptions {
@@ -211,11 +212,11 @@ export function parseRobots(text: string): string[] {
   return disallowed;
 }
 
-/** Does this path match any robots Disallow rule (prefix match)? */
+/** Does this path match any robots Disallow rule? */
 function blockedByRobots(path: string, rules: string[]): boolean {
   if (rules.length === 0) return false;
   const normalized = path.split("#")[0] ?? path;
-  return rules.some((r) => normalized.startsWith(r));
+  return rules.some((r) => matchesRobotsPath(r, normalized));
 }
 
 /**
@@ -272,11 +273,15 @@ export async function crawlSite(origin: string, options: CrawlOptions = {}): Pro
 
     // OpenAPI detection: probe the common paths first; only probe the rest if
     // none of them hit, so sites without a spec don't pay for 11 requests.
+    // A probed path is subject to the same robots rules as a page: a blanket
+    // `Disallow: /` must produce zero spec requests (BUG-11).
     let openApi: unknown;
     let openApiUrl: string | undefined;
     const probeBatch = async (paths: string[]): Promise<boolean> => {
+      const allowed = paths.filter((p) => !blockedByRobots(p, robotsRules));
+      if (allowed.length === 0) return false;
       const results = await Promise.all(
-        paths.map(async (p) => ({ p, res: await fetchWithStatus(`${root}${p}`, ctx) })),
+        allowed.map(async (p) => ({ p, res: await fetchWithStatus(`${root}${p}`, ctx) })),
       );
       for (const { p, res } of results) {
         if (!res.ok) continue;

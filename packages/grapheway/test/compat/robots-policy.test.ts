@@ -23,6 +23,17 @@ describe("analyzeRobotsPolicy", () => {
     expect(policy.declared).toBe(false);
   });
 
+  test("a wildcard PDF disallow does not block retrieval (BUG-12)", () => {
+    const policy = analyzeRobotsPolicy("User-agent: *\nDisallow: /*.pdf$\n");
+    expect(policy.retrievalAllowed).toBe(true);
+    expect(policy.blockedRetrieval).toEqual([]);
+  });
+
+  test("a wildcard query disallow does not block retrieval (BUG-12)", () => {
+    const policy = analyzeRobotsPolicy("User-agent: *\nDisallow: /*?\n");
+    expect(policy.retrievalAllowed).toBe(true);
+  });
+
   test("only OAI-SearchBot allowed passes the retrieval half", () => {
     const policy = analyzeRobotsPolicy("User-agent: OAI-SearchBot\nAllow: /\n");
     expect(policy.declared).toBe(true);
