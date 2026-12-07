@@ -7,7 +7,7 @@
  */
 
 export const GRAPHEWAY_REPO = "https://github.com/6yte96/grapheway";
-export const GRAPHEWAY_SITE = "https://6yte96.github.io/grapheway/";
+export const GRAPHEWAY_SITE = "https://grapheway.6yte96.me/";
 export const GRAPHEWAY_INDEX = `${GRAPHEWAY_SITE}adopters/`;
 export const GRAPHEWAY_INSTALL = "npx grapheway init";
 
