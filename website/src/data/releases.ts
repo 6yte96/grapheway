@@ -12,14 +12,16 @@ export const releases: Release[] = [
   {
     version: "v0.4.2",
     date: "December 2026",
-    title: "Deno host entry",
+    title: "Deno and Node hosts, robots honesty",
     tag: "PLATFORM",
     summary:
-      "The demo core now also ships a Deno entry on the same host-neutral adapter: Deno.serve hands requests to the same routes, statuses, MCP surface and SSRF guard, with x-forwarded-for and socket-address mapping, a pinned origin, an Upstash store and a bounded DoH resolver. A recipe for self-hosted Deno; Deno Deploy shuts down around April 2027.",
+      "The demo core now ships Deno and Node self-host entries on the same host-neutral adapter: Deno.serve and node:http hand requests to the same routes, statuses, MCP surface and SSRF guard. The probe also honors robots.txt on its OpenAPI spec requests and reads wildcard rules per RFC 9309.",
     points: [
       "Added: deploy/deno/, a Deno entry on deploy/demo-core running the same core, routes and guards as the Vercel and Netlify entries. It ships as a self-contained main.js bundle with x-forwarded-for and socket fallback, a pinned origin, an Upstash store and a DoH resolver.",
+      "Added: deploy/node/, a self-hosted Node 18+ and Bun server on node:http. The socket address is the client identity; x-forwarded-for is read only with GRAPHEWAY_DEMO_TRUST_PROXY=1 behind an overwriting proxy. It ships as a self-contained main.js bundle.",
+      "Fixed: BUG-11, the OpenAPI spec probes now respect robots.txt, so a blanket disallow sends zero spec requests; BUG-12, wildcard rules such as /*.pdf$ and /*? are matched per RFC 9309 by both the probe and the audit reader.",
       "Changed: hosted demo on Vercel at mcp.grapheway.6yte96.me; the Cloudflare Worker was retired.",
-      "Known issues, no P0/P1: Deno Deploy shuts down around April 2027; the entry is a recipe, not the canonical host; BUG-11 and BUG-12 remain open.",
+      "Known issues, no P0/P1: Deno Deploy shuts down around April 2027; the Deno entry is a recipe, not the canonical host; BUG-17 and the viewer P3 test debt remain open.",
     ],
     href: "https://github.com/6yte96/grapheway/releases/tag/v0.4.2",
   },

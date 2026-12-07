@@ -20,9 +20,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `bun run build:deno` regenerates it and `bun run check:deno` fails when it is
   stale. It runs on Deno with no import map, no `--sloppy-imports` and no
   `node_modules`.
-- The host contract suite runs the same assertions for Deno as Vercel and
-  Netlify: routes, statuses, SSRF, viewer, MCP, rate bucket, budget and kill
-  switch.
+- `deploy/node/`: a self-hosted Node and Bun entry on `deploy/demo-core`.
+  `node:http` serves the same routes, statuses, MCP surface and SSRF guard; the
+  server writes the socket address as the client identity (or a forwarded IP
+  only when `GRAPHEWAY_DEMO_TRUST_PROXY=1`), and the adapter reads the pinned
+  origin, the Upstash store and the DoH resolver.
+- `deploy/node/main.js`: the committed, self-contained bundle of `entry.ts`.
+  `bun run build:node` regenerates it and `bun run check:node` fails when it is
+  stale. `node main.js` needs Node 18 or newer and no `node_modules`.
+- The host contract suite runs the same assertions for Deno and Node as Vercel
+  and Netlify: routes, statuses, SSRF, viewer, MCP, rate bucket, budget and
+  kill switch.
+
+### Fixed
+
+- BUG-11: the OpenAPI spec probes now pass the same robots check as a page. A
+  site that serves `Disallow: /` receives zero spec requests, not twelve.
+- BUG-12: one RFC 9309 matcher serves the probe and the audit reader, so
+  wildcard rules (`/*.pdf$`, `/*?`, `$` anchors) no longer over-block in the
+  audit or under-match in the crawler.
 
 ### Changed
 
