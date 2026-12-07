@@ -125,7 +125,7 @@ function isPrivateHost(host) {
 }
 // ../../packages/grapheway/src/core/attribution.ts
 var GRAPHEWAY_REPO = "https://github.com/6yte96/grapheway";
-var GRAPHEWAY_SITE = "https://6yte96.github.io/grapheway/";
+var GRAPHEWAY_SITE = "https://grapheway.6yte96.me/";
 var GRAPHEWAY_INDEX = `${GRAPHEWAY_SITE}adopters/`;
 var GRAPHEWAY_INSTALL = "npx grapheway init";
 var GRAPHEWAY_ATTRIBUTION = "Powered by grapheway — the open protocol for agent-ready websites.";

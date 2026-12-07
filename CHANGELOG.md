@@ -49,6 +49,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `deploy/vercel`: the Edge entry is prebuilt into `api/handler.js` because
   Vercel uploads only the project directory. `bun run check:edge` fails when the
   bundle is stale.
+- The website moved to the separate `6yte96/grapheway-website` project at
+  `https://grapheway.6yte96.me/`. This repository no longer builds or versions
+  the site; GitHub Pages now deploys only a redirect from the old project URL,
+  since Pages cannot emit an HTTP 301. Every canonical site link in the README,
+  `SKILL.md`, `package.json`, `server.json`, the technical reference and the
+  generated bundles points at the new domain.
 
 ## [0.4.1] - 2026-12-06
 

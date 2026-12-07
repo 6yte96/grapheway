@@ -21,10 +21,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const cli = join(root, "packages", "grapheway", "src", "cli", "cli.ts");
 
-const targets = [
-  join(root, "node_modules", ".bin"),
-  join(root, "website", "node_modules", ".bin"),
-];
+const targets = [join(root, "node_modules", ".bin")];
 
 for (const binDir of targets) {
   const wrapper = join(binDir, "grapheway");
