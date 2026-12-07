@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:deno": "bun build entry.ts --target=browser --format=esm --outfile=main.js",
+    "check:deno": "bun run build:deno && git diff --exit-code -- main.js"
+  }
+}

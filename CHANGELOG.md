@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-07
+
+### Added
+
+- `deploy/deno/`: a Deno entry on `deploy/demo-core`. `Deno.serve` hands the
+  request to the same routes, statuses, MCP surface and SSRF guard; the entry
+  maps `x-forwarded-for` and the socket address, the pinned origin, the Upstash
+  store and the DoH resolver. It is a recipe: Deno Deploy shuts down around
+  April 2027, and the entry remains for self-hosted Deno.
+- `deploy/deno/main.js`: the committed, self-contained bundle of `entry.ts`.
+  `bun run build:deno` regenerates it and `bun run check:deno` fails when it is
+  stale. It runs on Deno with no import map, no `--sloppy-imports` and no
+  `node_modules`.
+- `deploy/node/`: a self-hosted Node and Bun entry on `deploy/demo-core`.
+  `node:http` serves the same routes, statuses, MCP surface and SSRF guard; the
+  server writes the socket address as the client identity (or a forwarded IP
+  only when `GRAPHEWAY_DEMO_TRUST_PROXY=1`), and the adapter reads the pinned
+  origin, the Upstash store and the DoH resolver.
+- `deploy/node/main.js`: the committed, self-contained bundle of `entry.ts`.
+  `bun run build:node` regenerates it and `bun run check:node` fails when it is
+  stale. `node main.js` needs Node 18 or newer and no `node_modules`.
+- The host contract suite runs the same assertions for Deno and Node as Vercel
+  and Netlify: routes, statuses, SSRF, viewer, MCP, rate bucket, budget and
+  kill switch.
+
+### Fixed
+
+- BUG-11: the OpenAPI spec probes now pass the same robots check as a page. A
+  site that serves `Disallow: /` receives zero spec requests, not twelve.
+- BUG-12: one RFC 9309 matcher serves the probe and the audit reader, so
+  wildcard rules (`/*.pdf$`, `/*?`, `$` anchors) no longer over-block in the
+  audit or under-match in the crawler.
+
+### Changed
+
+- The hosted demo moved from the Cloudflare Worker to Vercel at
+  `https://mcp.grapheway.6yte96.me`; the project's Worker was retired. The
+  demo uses the in-process memory store, so its daily budget and rate limit are
+  per instance.
+- `deploy/vercel`: the Edge entry is prebuilt into `api/handler.js` because
+  Vercel uploads only the project directory. `bun run check:edge` fails when the
+  bundle is stale.
+- The website moved to the separate `6yte96/grapheway-website` project at
+  `https://grapheway.6yte96.me/`. This repository no longer builds or versions
+  the site; GitHub Pages now deploys only a redirect from the old project URL,
+  since Pages cannot emit an HTTP 301. Every canonical site link in the README,
+  `SKILL.md`, `package.json`, `server.json`, the technical reference and the
+  generated bundles points at the new domain.
+
 ## [0.4.1] - 2026-12-06
 
 ### Vercel and Netlify hosts, shared KV/Upstash state

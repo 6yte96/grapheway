@@ -4,14 +4,14 @@
 
 [![npm version](https://img.shields.io/npm/v/grapheway?color=0b0e15)](https://www.npmjs.com/package/grapheway)
 [![npm downloads](https://img.shields.io/npm/dm/grapheway?color=0b0e15)](https://www.npmjs.com/package/grapheway)
-[![agent-ready sites](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2F6yte96.github.io%2Fgrapheway%2Fadopters.json&query=%24.total&label=agent-ready%20sites&color=0b0e15)](https://6yte96.github.io/grapheway/adopters/)
+[![agent-ready sites](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgrapheway.6yte96.me%2Fadopters.json&query=%24.total&label=agent-ready%20sites&color=0b0e15)](https://grapheway.6yte96.me/adopters/)
 [![license](https://img.shields.io/badge/license-Apache--2.0-0b0e15)](https://github.com/6yte96/grapheway/blob/main/LICENSE)
 [![MCP Registry](https://img.shields.io/badge/MCP%20Registry-listed-0b0e15)](https://registry.modelcontextprotocol.io/?q=grapheway)
 [![Security policy](https://img.shields.io/badge/security-policy-0b0e15)](https://github.com/6yte96/grapheway/blob/main/SECURITY.md)
 [![CodeQL](https://github.com/6yte96/grapheway/actions/workflows/codeql.yml/badge.svg)](https://github.com/6yte96/grapheway/actions/workflows/codeql.yml)
 [![6yte96/grapheway MCP server](https://glama.ai/mcp/servers/6yte96/grapheway/badges/score.svg)](https://glama.ai/mcp/servers/6yte96/grapheway)
 
-**Current release:** [`v0.4.1`](https://github.com/6yte96/grapheway/releases/tag/v0.4.1) · [npm](https://www.npmjs.com/package/grapheway) · [version.json](https://6yte96.github.io/grapheway/version.json) · [changelog](https://github.com/6yte96/grapheway/blob/main/CHANGELOG.md)
+**Current release:** [`v0.4.2`](https://github.com/6yte96/grapheway/releases/tag/v0.4.2) · [npm](https://www.npmjs.com/package/grapheway) · [version.json](https://grapheway.6yte96.me/version.json) · [changelog](https://github.com/6yte96/grapheway/blob/main/CHANGELOG.md)
 
 Grapheway is an open, free way for a website to describe itself to AI agents.
 
@@ -105,7 +105,7 @@ That turns any public site into the same map and serves it locally — no involv
 Use the hosted demo. No install:
 
 ```text
-https://grapheway-mcp.usmani3923.workers.dev/mcp?url=https://expressjs.com
+https://mcp.grapheway.6yte96.me/mcp?url=https://expressjs.com
 ```
 
 Paste this into Cursor, Claude Desktop, VS Code or any MCP client:
@@ -114,7 +114,7 @@ Paste this into Cursor, Claude Desktop, VS Code or any MCP client:
 {
   "mcpServers": {
     "grapheway": {
-      "url": "https://grapheway-mcp.usmani3923.workers.dev/mcp?url=https://expressjs.com"
+      "url": "https://mcp.grapheway.6yte96.me/mcp?url=https://expressjs.com"
     }
   }
 }
@@ -176,9 +176,9 @@ We audited 30 of the documentation sites AI assistants read most.
 
 - Average score: **28/100**
 - Sites graded B or better: **0**
-- Full reports: **[Agent Readiness Index](https://6yte96.github.io/grapheway/readiness/)**
+- Full reports: **[Agent Readiness Index](https://grapheway.6yte96.me/readiness/)**
 
-The **[live adoption index](https://6yte96.github.io/grapheway/adopters/)** shows which sites have opened their door.
+The **[live adoption index](https://grapheway.6yte96.me/adopters/)** shows which sites have opened their door.
 
 ---
 
@@ -238,24 +238,24 @@ No. There is no telemetry. The adoption index is self-submitted and only checks 
 The runtime is yours to control, and actions are opt-in. The hosted demo applies a best-effort private-address guard, respects `robots.txt`, caps the number of pages, refuses cross-origin redirects and rate-limits the crawl routes. Cloudflare's egress rules are the primary control, not the guard.
 
 **Is it ready for production?**
-It is beta (`v0.4.1`). The core is small, tested and dependency-free. Read the [technical reference](https://github.com/6yte96/grapheway/blob/main/docs/technical-reference.md) before a large rollout.
+It is beta (`v0.4.2`). The core is small, tested and dependency-free. Read the [technical reference](https://github.com/6yte96/grapheway/blob/main/docs/technical-reference.md) before a large rollout.
 
 ---
 
 ## Learn more
 
-- [Documentation](https://6yte96.github.io/grapheway/docs/)
-- [Writing](https://6yte96.github.io/grapheway/blog/)
-- [Agent setup prompt](https://6yte96.github.io/grapheway/setup/)
+- [Documentation](https://grapheway.6yte96.me/docs/)
+- [Writing](https://grapheway.6yte96.me/blog/)
+- [Agent setup prompt](https://grapheway.6yte96.me/setup/)
 - [Technical reference](https://github.com/6yte96/grapheway/blob/main/docs/technical-reference.md)
 - [Protocol spec (0.3 draft)](https://github.com/6yte96/grapheway/blob/main/docs/spec/README.md)
 - [Migration guide](https://github.com/6yte96/grapheway/blob/main/docs/migration.md)
 - [White paper](https://github.com/6yte96/grapheway/blob/main/docs/whitepaper.md)
-- [Live adoption index](https://6yte96.github.io/grapheway/adopters/)
-- [Agent Readiness Index](https://6yte96.github.io/grapheway/readiness/)
+- [Live adoption index](https://grapheway.6yte96.me/adopters/)
+- [Agent Readiness Index](https://grapheway.6yte96.me/readiness/)
 - [Publishing pack](https://github.com/6yte96/grapheway/tree/main/docs/articles)
 - [npm package](https://www.npmjs.com/package/grapheway)
-- [Release notes](https://6yte96.github.io/grapheway/releases/)
+- [Release notes](https://grapheway.6yte96.me/releases/)
 - [GitHub releases](https://github.com/6yte96/grapheway/releases)
 - [Contributing](https://github.com/6yte96/grapheway/blob/main/CONTRIBUTING.md)
 - [Security policy](https://github.com/6yte96/grapheway/blob/main/SECURITY.md)

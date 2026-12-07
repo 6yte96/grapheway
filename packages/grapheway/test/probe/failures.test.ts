@@ -15,6 +15,7 @@ const ProbeZeroPagesError = probeModule.ProbeZeroPagesError;
 interface FixtureServer {
   base: string;
   hits: () => number;
+  paths: () => string[];
   close: () => Promise<void>;
 }
 
@@ -22,9 +23,11 @@ async function listen(
   handler: (req: IncomingMessage, res: ServerResponse) => void,
 ): Promise<FixtureServer> {
   const sockets = new Set<Socket>();
+  const paths: string[] = [];
   let hits = 0;
   const server: Server = createServer((req, res) => {
     hits++;
+    paths.push(new URL(req.url ?? "/", "http://localhost").pathname);
     handler(req, res);
   });
   server.on("connection", (socket: Socket) => {
@@ -37,6 +40,7 @@ async function listen(
   return {
     base: `http://127.0.0.1:${port}`,
     hits: () => hits,
+    paths: () => paths,
     close: async () => {
       for (const socket of sockets) socket.destroy();
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -292,6 +296,100 @@ describe("robots.txt groups", () => {
       const crawl = await crawlSite(site.base, { maxPages: 2, maxDepth: 1 });
       expect(crawl.stats.skippedByRobots).toBe(1);
       expect(crawl.pages.size).toBe(0);
+    } finally {
+      await site.close();
+    }
+  });
+});
+
+// ── BUG-11/12: robots gates spec discovery, wildcards are understood ─────
+
+describe("robots.txt gates the OpenAPI probes", () => {
+  test("a blanket disallow fetches no spec path (BUG-11)", async () => {
+    const site = await listen((req, res) => {
+      const path = new URL(req.url ?? "/", "http://localhost").pathname;
+      if (path === "/robots.txt") {
+        res.setHeader("content-type", "text/plain");
+        res.end("User-agent: *\nDisallow: /\n");
+        return;
+      }
+      // Every other path is a valid OpenAPI document, so a probe that runs
+      // would be recorded.
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ openapi: "3.0.0", paths: {} }));
+    });
+    try {
+      const crawl = await crawlSite(site.base, { maxPages: 3, maxDepth: 1 });
+      expect(crawl.pages.size).toBe(0);
+      expect(crawl.stats.skippedByRobots).toBe(1);
+      expect(site.paths()).toEqual(["/robots.txt"]);
+    } finally {
+      await site.close();
+    }
+  });
+
+  test("an allowed crawl still discovers the spec", async () => {
+    const site = await listen((req, res) => {
+      const path = new URL(req.url ?? "/", "http://localhost").pathname;
+      if (path === "/robots.txt") {
+        res.setHeader("content-type", "text/plain");
+        res.end("User-agent: *\nAllow: /\n");
+        return;
+      }
+      if (path === "/openapi.json") {
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify({ openapi: "3.0.0", paths: {} }));
+        return;
+      }
+      if (path === "/") {
+        res.setHeader("content-type", "text/html");
+        res.end(htmlPage("Home", "<h1>Home</h1>"));
+        return;
+      }
+      res.statusCode = 404;
+      res.end("no");
+    });
+    try {
+      const crawl = await crawlSite(site.base, { maxPages: 2, maxDepth: 1 });
+      expect(crawl.openApiUrl).toBe(`${site.base}/openapi.json`);
+      expect(crawl.pages.size).toBe(1);
+    } finally {
+      await site.close();
+    }
+  });
+
+  test("a wildcard disallow blocks matching pages only (BUG-12)", async () => {
+    const site = await listen((req, res) => {
+      const path = new URL(req.url ?? "/", "http://localhost").pathname;
+      if (path === "/robots.txt") {
+        res.setHeader("content-type", "text/plain");
+        res.end("User-agent: *\nDisallow: /*?\n");
+        return;
+      }
+      if (path === "/") {
+        res.setHeader("content-type", "text/html");
+        res.end(
+          htmlPage(
+            "Docs",
+            '<h1>Docs</h1><a href="/page?x=1">query</a><a href="/page">page</a>',
+          ),
+        );
+        return;
+      }
+      if (path === "/page") {
+        res.setHeader("content-type", "text/html");
+        res.end(htmlPage("Page", "<h1>Page</h1>"));
+        return;
+      }
+      res.setHeader("content-type", "text/html");
+      res.end(htmlPage("Other", "<h1>Other</h1>"));
+    });
+    try {
+      const crawl = await crawlSite(site.base, { maxPages: 5, maxDepth: 1 });
+      expect(site.paths()).not.toContain("/page?x=1");
+      expect(site.paths()).toContain("/page");
+      expect(crawl.stats.skippedByRobots).toBe(1);
+      expect(crawl.pages.size).toBe(2);
     } finally {
       await site.close();
     }

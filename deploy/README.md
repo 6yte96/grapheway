@@ -5,36 +5,44 @@ One core, one adapter, thin labelled entries. The demo core is
 
 | Entry | Tier | Deploy | State |
 | --- | --- | --- | --- |
-| [`cloudflare-worker`](./cloudflare-worker) | supported, canonical | team, founder-approved | per-isolate memory or KV |
-| `node` / `bun` | supported (0.6.0) | native runtime | memory or shared |
-| [`vercel`](./vercel) | recipe | founder-only | memory or Upstash (shared) |
+| [`vercel`](./vercel) | supported, live demo host | founder-only | memory (per instance) or Upstash (shared) |
+| [`cloudflare-worker`](./cloudflare-worker) | supported (self-host) | your account | per-isolate memory or KV |
+| [`node`](./node) | supported (self-host, 0.4.2) | your runtime | memory or Upstash (shared) |
 | [`netlify`](./netlify) | recipe | founder-only | memory or Upstash (shared) |
-| Deno | recipe (0.6.0) | founder-only | Deno KV or shared |
+| [`deno`](./deno) | recipe (0.4.2) | founder-only | memory or Upstash (shared) |
 | Lambda, Fly.io, Cloud Run | community | not ours | none promised |
 
 A recipe is in the repo and builds without secrets. It is not a canonical
 deployment and has no uptime promise. A break is P3, and the recipe is dropped
 after two releases of drift.
 
-## The canonical URL
+## The hosted demo
 
-**`mcp.grapheway.6yte96.me` is the one canonical URL we control.** The
-Cloudflare Worker custom domain needs the `6yte96.me` zone on Cloudflare (or a
-route); DNS and zone access are founder-only.
+The project's hosted demo is **https://mcp.grapheway.6yte96.me**, the Vercel
+Edge entry in [`vercel`](./vercel). The Cloudflare Worker at
+`grapheway-mcp.usmani3923.workers.dev` was retired on 2026-12-06 and the Worker
+was deleted. `server.json`, the README and the docs point at the Vercel host.
+
+`mcp.grapheway.6yte96.me` is the canonical host, live since 2026-12-06. The
+`grapheway-mcp.vercel.app` URL is an alias. The domain is attached to the
+Vercel project and serves the 0.4.2 demo with a valid certificate.
 
 Rules:
 
-1. `workers.dev` stays an alias until the custom domain answers `/health` at the
-   released version.
-2. Do not repoint the MCP registry, docs or the README until that check passes.
-3. Vercel and Netlify are mirrors for a recipe. They are never the registry
-   remote and never the URL people put in client config.
-4. A host move is a DNS change, not a registry republish.
+1. Pin `GRAPHEWAY_DEMO_ORIGIN` to the URL users see. A preview URL must not leak.
+2. The live demo uses the in-process memory store, so the 300-crawl/2,400-page
+   daily budget and the 30/minute bucket are per instance. Move to Upstash
+   before claiming host-wide limits.
+3. Vercel Hobby is non-commercial (ToS §4) and the URL can disappear. A custom
+   domain or a paid plan is the durable fix.
+4. A host move is a DNS change, not a registry republish. Republish the registry
+   only after `/health` answers at the released version.
 5. The canonical URL never points at a host we cannot turn off. Every entry has
    the `GRAPHEWAY_DEMO_DISABLED` kill switch.
 
-Nothing in this directory was deployed by the 0.4.1 batch. The founder's
-accounts, tokens and DNS are required for each live step.
+The Vercel demo was deployed on 2026-12-06 with the founder's Vercel account.
+The custom domain is live; a paid plan and the MCP registry republish still
+need the founder.
 
 ## Shared state, honestly
 
@@ -60,7 +68,9 @@ The entries share these names:
 
 | Variable | Meaning |
 | --- | --- |
+| `PORT` | Node/Bun listener port; the fallback origin is `http://localhost:<PORT>`. |
 | `GRAPHEWAY_DEMO_ORIGIN` | Pinned public origin. Required for a real deployment. |
+| `GRAPHEWAY_DEMO_TRUST_PROXY` | Node/Bun only: read `x-forwarded-for`. Set it only behind an overwriting proxy. |
 | `GRAPHEWAY_DEMO_DAILY_CRAWLS`, `GRAPHEWAY_DEMO_DAILY_PAGES`, `GRAPHEWAY_DEMO_ISOLATE_CRAWLS` | Budget overrides. |
 | `GRAPHEWAY_DEMO_DISABLED` | Kill switch. |
 | `GRAPHEWAY_DEMO_STORE` | `upstash`, `kv` or `memory` (default). |

@@ -1,6 +1,6 @@
 {
   "name": "grapheway",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Open protocol for AI agents to discover, traverse, and act on website content as a live knowledge graph \u2014 no scraping, no fees. `npx grapheway init` mounts the surface; subpath exports: grapheway/web, grapheway/probe, grapheway/agent, grapheway/compat, grapheway/cli.",
   "type": "module",
   "private": false,
@@ -79,7 +79,7 @@
     "url": "git+https://github.com/6yte96/grapheway.git",
     "directory": "packages/grapheway"
   },
-  "homepage": "https://6yte96.github.io/grapheway/",
+  "homepage": "https://grapheway.6yte96.me/",
   "bugs": {
     "url": "https://github.com/6yte96/grapheway/issues"
   },

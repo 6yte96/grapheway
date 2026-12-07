@@ -12,6 +12,18 @@ import netlifyHandler, {
   createNetlifyHandler,
 } from "../../../../deploy/netlify/netlify/functions/demo.ts";
 import {
+  createDenoHandler,
+  REMOTE_ADDR_HEADER,
+  withRemoteAddr,
+} from "../../../../deploy/deno/handler.ts";
+import { denoAdapter } from "../../../../deploy/deno/src/env.ts";
+import { createNodeServer, requestFromNode } from "../../../../deploy/node/server.ts";
+import {
+  NODE_ADDR_HEADER,
+  nodeAdapter,
+  nodeOrigin,
+} from "../../../../deploy/node/src/env.ts";
+import {
   netlifyAdapter,
   withClientIp,
 } from "../../../../deploy/netlify/src/env.ts";
@@ -20,7 +32,7 @@ import vercelHandler, {
   createVercelHandler,
   requestWithOriginalPath,
   REWRITE_PATH_PARAM,
-} from "../../../../deploy/vercel/api/index.ts";
+} from "../../../../deploy/vercel/entry.ts";
 import { vercelAdapter } from "../../../../deploy/vercel/src/env.ts";
 import { createDohResolver } from "../../../../deploy/shared/dns.ts";
 import { createAsyncMemoryStore } from "../../../../deploy/shared/memory.ts";
@@ -29,13 +41,14 @@ import {
   createUpstashStore,
   storeFromEnv,
 } from "../../../../deploy/shared/upstash.ts";
+import { createServer as createHttpServer, type Server } from "node:http";
 import { GRAPHEWAY_VERSION } from "../../src/core/index.ts";
 
-// ── 0.4.1 host entries: Vercel, Netlify, KV/Upstash ──
+// ── Host entries: Vercel, Netlify, Deno, Node, KV/Upstash ──
 //
 // Hermetic only: fake requests, fake env, fake site, fake store, no account.
 // The 0.4.0 18-test parity oracle in `demo.test.ts` still runs unchanged; this
-// file proves the two new adapters feed the same core and the same statuses.
+// file proves the host adapters feed the same core and the same statuses.
 
 const START = Date.UTC(2026, 11, 4, 12, 0, 0);
 
@@ -142,9 +155,39 @@ function makeNetlify(
   );
 }
 
+function makeDeno(
+  env: Record<string, string | undefined> = {},
+  options: Parameters<typeof denoAdapter>[1] = {},
+): DemoAdapter {
+  return denoAdapter(
+    {
+      GRAPHEWAY_DEMO_ORIGIN: "https://deno.example",
+      GRAPHEWAY_DEMO_RESOLVE: "off",
+      ...env,
+    },
+    options,
+  );
+}
+
+function makeNode(
+  env: Record<string, string | undefined> = {},
+  options: Parameters<typeof nodeAdapter>[1] = {},
+): DemoAdapter {
+  return nodeAdapter(
+    {
+      GRAPHEWAY_DEMO_ORIGIN: "https://node.example",
+      GRAPHEWAY_DEMO_RESOLVE: "off",
+      ...env,
+    },
+    options,
+  );
+}
+
 const HOSTS: Array<[string, () => DemoAdapter, string]> = [
   ["vercel", () => makeVercel(), "x-vercel-forwarded-for"],
   ["netlify", () => makeNetlify(), "x-nf-client-connection-ip"],
+  ["deno", () => makeDeno(), "x-forwarded-for"],
+  ["node", () => makeNode(), NODE_ADDR_HEADER],
 ];
 
 // ── Adapter mapping ──
@@ -232,6 +275,58 @@ describe("Netlify adapter", () => {
       "https://site.netlify.app",
     );
     expect(makeNetlify({ GRAPHEWAY_DEMO_DAILY_CRAWLS: "7" }).budget).toEqual({ dailyCrawls: 7 });
+  });
+});
+
+describe("Deno adapter", () => {
+  test("reads x-forwarded-for, then the socket fallback, then one bucket", () => {
+    const adapter = makeDeno();
+    expect(adapter.name).toBe("deno");
+    expect(
+      adapter.clientIp(
+        new Request("https://demo.example", {
+          headers: { "x-forwarded-for": "203.0.113.9, 10.0.0.1" },
+        }),
+      ),
+    ).toBe("203.0.113.9");
+    expect(
+      adapter.clientIp(
+        new Request("https://demo.example", { headers: { "x-deno-remote-addr": "203.0.113.10" } }),
+      ),
+    ).toBe("203.0.113.10");
+    expect(adapter.clientIp(new Request("https://demo.example"))).toBe("unknown");
+  });
+
+  test("pins the origin from env, keeps an invalid fallback, and maps the budget", () => {
+    expect(makeDeno().origin).toBe("https://deno.example");
+    expect(makeDeno({ GRAPHEWAY_DEMO_ORIGIN: "deno.example/" }).origin).toBe("https://deno.example");
+    expect(denoAdapter({}).origin).toBe("https://demo.invalid");
+    expect(makeDeno({ GRAPHEWAY_DEMO_DAILY_CRAWLS: "7" }).budget).toEqual({ dailyCrawls: 7 });
+    expect(makeDeno({ GRAPHEWAY_DEMO_DISABLED: "yes" }).disabled).toBe(true);
+  });
+});
+
+describe("Node adapter", () => {
+  test("trusts only the server-owned address header", () => {
+    const adapter = makeNode();
+    expect(adapter.name).toBe("node");
+    expect(
+      adapter.clientIp(
+        new Request("https://demo.example", {
+          headers: { [NODE_ADDR_HEADER]: "203.0.113.20", "x-forwarded-for": "198.51.100.1" },
+        }),
+      ),
+    ).toBe("203.0.113.20");
+    expect(adapter.clientIp(new Request("https://demo.example"))).toBe("unknown");
+  });
+
+  test("pins the origin from env and falls back to the local listener", () => {
+    expect(makeNode().origin).toBe("https://node.example");
+    expect(makeNode({ GRAPHEWAY_DEMO_ORIGIN: "node.example/" }).origin).toBe("https://node.example");
+    expect(nodeOrigin({})).toBe("http://localhost:3000");
+    expect(nodeOrigin({ PORT: "8080" })).toBe("http://localhost:8080");
+    expect(makeNode({ GRAPHEWAY_DEMO_DAILY_CRAWLS: "7" }).budget).toEqual({ dailyCrawls: 7 });
+    expect(makeNode({ GRAPHEWAY_DEMO_DISABLED: "on" }).disabled).toBe(true);
   });
 });
 
@@ -566,6 +661,70 @@ describe("Netlify entry", () => {
           }),
         }),
         { ip: "203.0.113.53" },
+      );
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as any).result).toBeDefined();
+    } finally {
+      stub.restore();
+    }
+  });
+});
+
+// ── The thin Deno entry ──
+
+describe("Deno entry", () => {
+  test("serves health and discovery with the env from main", async () => {
+    const handler = createDenoHandler({
+      GRAPHEWAY_DEMO_ORIGIN: "https://deno.example",
+      GRAPHEWAY_DEMO_RESOLVE: "off",
+    });
+    const health = await handler(request("/health"));
+    expect(health.status).toBe(200);
+    expect(((await health.json()) as any).version).toBe(GRAPHEWAY_VERSION);
+
+    const discovery = await handler(request("/.well-known/agent"));
+    expect(discovery.status).toBe(200);
+    expect(((await discovery.json()) as any).url).toBe("https://deno.example");
+  });
+
+  test("the runtime address replaces a forged internal header", () => {
+    const forged = new Request("https://demo.example/health", {
+      headers: { [REMOTE_ADDR_HEADER]: "203.0.113.99" },
+    });
+    const rebuilt = withRemoteAddr(forged, { remoteAddr: { hostname: "203.0.113.7" } });
+    expect(rebuilt.headers.get(REMOTE_ADDR_HEADER)).toBe("203.0.113.7");
+  });
+
+  test("a forged internal header is removed when the runtime has no address", () => {
+    const forged = new Request("https://demo.example/health", {
+      headers: { [REMOTE_ADDR_HEADER]: "203.0.113.99" },
+    });
+    expect(withRemoteAddr(forged, {}).headers.get(REMOTE_ADDR_HEADER)).toBeNull();
+  });
+
+  test("a POST body survives the request rebuild", async () => {
+    const stub = stubFetch(site(2));
+    try {
+      const handler = createDenoHandler({
+        GRAPHEWAY_DEMO_ORIGIN: "https://pinned.example",
+        GRAPHEWAY_DEMO_RESOLVE: "off",
+      });
+      const res = await handler(
+        request("/mcp?url=https%3A%2F%2Fsite.example", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "initialize",
+            params: {
+              protocolVersion: "2025-03-26",
+              capabilities: {},
+              clientInfo: { name: "test", version: "1" },
+            },
+          }),
+        }),
+        { remoteAddr: { hostname: "203.0.113.7" } },
       );
       expect(res.status).toBe(200);
       expect(((await res.json()) as any).result).toBeDefined();
@@ -1033,6 +1192,103 @@ describe("DoH resolver", () => {
       expect(stub.calls.length).toBe(0);
     } finally {
       stub.restore();
+    }
+  });
+});
+
+// ── The self-hosted Node/Bun entry ──
+
+async function listenOnNode(server: Server): Promise<string> {
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (!address || typeof address !== "object") throw new Error("no listener address");
+  return `http://127.0.0.1:${address.port}`;
+}
+
+async function closeNode(server: Server): Promise<void> {
+  await new Promise<void>((resolve) => {
+    server.close(() => resolve());
+    server.closeAllConnections?.();
+  });
+}
+
+describe("Node entry", () => {
+  test("serves health and an MCP initialize over real HTTP", async () => {
+    const originalFetch = globalThis.fetch;
+    const stub = stubFetch(site(2));
+    const server = createNodeServer({
+      GRAPHEWAY_DEMO_ORIGIN: "https://node.example",
+      GRAPHEWAY_DEMO_RESOLVE: "off",
+    });
+    try {
+      const base = await listenOnNode(server);
+      const health = await originalFetch(`${base}/health`);
+      expect(health.status).toBe(200);
+      expect(((await health.json()) as any).version).toBe(GRAPHEWAY_VERSION);
+
+      const mcp = await originalFetch(`${base}/mcp?url=https%3A%2F%2Fsite.example`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "initialize",
+          params: {
+            protocolVersion: "2025-03-26",
+            capabilities: {},
+            clientInfo: { name: "node-smoke", version: "1" },
+          },
+        }),
+      });
+      expect(mcp.status).toBe(200);
+      const body = (await mcp.json()) as any;
+      expect(body.result.serverInfo.name).toContain("grapheway");
+      expect(body.result.serverInfo.version).toBe(GRAPHEWAY_VERSION);
+    } finally {
+      await closeNode(server);
+      stub.restore();
+    }
+  });
+
+  test("uses the socket address and ignores forged identity headers", async () => {
+    const seen: Array<string | null> = [];
+    const server = createHttpServer((req, res) => {
+      const rebuilt = requestFromNode(req, "https://node.example", { trustProxy: false });
+      seen.push(rebuilt.headers.get(NODE_ADDR_HEADER));
+      res.end("ok");
+    });
+    try {
+      const base = await listenOnNode(server);
+      await fetch(`${base}/health`, {
+        headers: {
+          [NODE_ADDR_HEADER]: "6.6.6.6",
+          "x-forwarded-for": "7.7.7.7",
+        },
+      });
+      expect(seen[0]).toMatch(/127\.0\.0\.1/);
+    } finally {
+      await closeNode(server);
+    }
+  });
+
+  test("reads the forwarded IP only when the proxy is trusted", async () => {
+    const seen: Array<string | null> = [];
+    const server = createHttpServer((req, res) => {
+      const rebuilt = requestFromNode(req, "https://node.example", { trustProxy: true });
+      seen.push(rebuilt.headers.get(NODE_ADDR_HEADER));
+      res.end("ok");
+    });
+    try {
+      const base = await listenOnNode(server);
+      await fetch(`${base}/health`, {
+        headers: { [NODE_ADDR_HEADER]: "6.6.6.6", "x-forwarded-for": "7.7.7.7, 10.0.0.1" },
+      });
+      expect(seen[0]).toBe("7.7.7.7");
+    } finally {
+      await closeNode(server);
     }
   });
 });

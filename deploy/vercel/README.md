@@ -1,8 +1,9 @@
 # Grapheway Hosted MCP (Vercel)
 
-A thin Vercel Edge entry on [`deploy/demo-core`](../demo-core). It serves the
-same routes, status codes, MCP surface, SSRF guard and budget as the Cloudflare
-Worker. This is a **recipe**, not a canonical deployment.
+The live hosted demo: **https://mcp.grapheway.6yte96.me**. A thin Vercel Edge
+entry on [`deploy/demo-core`](../demo-core). It serves the same routes, status
+codes, MCP surface, SSRF guard and budget as the Cloudflare Worker entry. The
+entry is also a recipe for self-hosting on your own Vercel account.
 
 ```text
 https://<project>.vercel.app/graph?url=https://docs.example.com
@@ -25,24 +26,35 @@ The rewrite is one line:
 The first live deploy must prove that `?url=` survives the rewrite. That is a
 founder deploy check, not something CI can verify without an account.
 
+## Why the handler is prebuilt
+
+Vercel uploads only this directory (`deploy/vercel`), so its edge builder cannot
+resolve `../demo-core` or `../../packages`. `api/index.js` is the static entry
+Vercel reads; it must contain the literal `export const config = { runtime:
+"edge" }`. `api/handler.js` is the bundled output of `entry.ts` and is
+committed. Rebuild it after any core change:
+
+```bash
+cd deploy/vercel
+bun run build:edge
+bun run check:edge   # non-zero if api/handler.js is stale
+```
+
+The bundle is about 234 KB, under the 1 MB Hobby edge limit.
+
 ## Deploy (founder-only)
 
 ```bash
 cd deploy/vercel
-npx vercel link            # create/link the project; root = deploy/vercel
+bun run build:edge
+npx vercel link            # project root = deploy/vercel
 npx vercel deploy          # preview first
 npx vercel deploy --prod   # only after the preview answers /health
 ```
 
-The build needs no secrets and no install: the function imports the repo's
-TypeScript directly. Vercel can read files outside the project root by default,
-so `../../demo-core` and `../../packages` are available. A local build check
-without an account:
-
-```bash
-cd deploy/vercel
-bun build api/index.ts --target=browser --outfile=/tmp/grapheway-vercel.js
-```
+The project is deliberately **not** linked to GitHub. A push to `main` must not
+ship an unreleased demo; deploy from a checked-out release commit. Pin
+`GRAPHEWAY_DEMO_ORIGIN` to the public host in the production environment.
 
 ## Environment
 
@@ -64,9 +76,11 @@ route returns `503`, it never falls back to memory.
 
 ## Limits and wording
 
-- **Vercel Hobby is non-commercial (ToS §4)** and the URL can disappear. The
-  canonical URL stays on the Cloudflare custom domain.
-- Edge code size: 1 MB Hobby. One region by default; cold starts are accepted.
+- **Vercel Hobby is non-commercial (ToS §4)** and the URL can disappear.
+  `mcp.grapheway.6yte96.me` is canonical and the `vercel.app` host is an alias;
+  a paid plan is a founder decision.
+- Edge code size: 1 MB Hobby. Edge executes in the request region; cold starts
+  are accepted.
 - Edge must start responding within 25 s; the core's whole-crawl deadline is
   15 s, so a slow site is a `503`, not a partial graph.
 - There is no private-egress backstop like Cloudflare's. The entry supplies a
@@ -83,5 +97,14 @@ back the previous deployment in the Vercel dashboard. Expected: `503` with
 
 ## Status
 
-Recipe added 2026-12-04. Not deployed. Last built: local `bun build` only. No
-account, token or DNS change was made.
+Live since 2026-12-06 at `https://mcp.grapheway.6yte96.me` (custom domain,
+valid certificate; `grapheway-mcp.vercel.app` is an alias): Edge runtime,
+version 0.4.2, pinned origin, in-process memory store. Verified live:
+custom-domain HTTPS (5/5), `/health`, `?url=` through the rewrite on GET and
+MCP POST, `/graph`, `/graph/v1/graph?url=https://expressjs.com` (233 nodes,
+611 edges, 6.1 s), MCP `initialize` / `tools/list` / `tools/call`,
+`OPTIONS /mcp`, the 404 body, and the SSRF rejects (`169.254.169.254`,
+`localhost`, `file:`). The Cloudflare Worker was deleted the same day.
+
+Not verified live: the kill switch (`GRAPHEWAY_DEMO_DISABLED=1`) and a shared
+Upstash store. Both are covered by the demo-core tests.
